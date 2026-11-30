@@ -878,6 +878,14 @@ export const en = {
             title: "Settings",
             save: "Save Settings",
             desc: "Manage your preferences and data.",
+            lock: {
+                title: "Verification required",
+                desc: "Enter your account password to continue, so settings cannot be changed by accident. You will not be asked again in this browser session.",
+                password: "Account password",
+                placeholder: "Enter your current password",
+                submit: "Verify and open",
+                error: "Incorrect password",
+            },
             paperGroups: {
                 title: "Paper Groups",
                 desc: "Customize paper groups like Unit Test, Midterm, Final. Default groups A/B/Other can be renamed but not deleted.",

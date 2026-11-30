@@ -878,6 +878,14 @@ export const zh = {
             title: "设置",
             save: "保存设置",
             desc: "管理您的应用偏好和数据。",
+            lock: {
+                title: "需要验证",
+                desc: "为防止设置被误改，请输入当前账号密码后继续。验证通过后，本次浏览会话内不再重复询问。",
+                password: "账号密码",
+                placeholder: "输入当前账号密码",
+                submit: "验证并打开",
+                error: "密码不正确",
+            },
             paperGroups: {
                 title: "卷别分组",
                 desc: "自定义卷别分组，如单元测试、期中、期末。默认分组 A卷/B卷/其他 可改名但不可删除。",

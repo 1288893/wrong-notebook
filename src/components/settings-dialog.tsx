@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { AlertTriangle, BarChart3, Bot, Info, Languages, Loader2, MessageSquareText, Settings, Shield, User, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
     Dialog,
     DialogContent,
@@ -43,6 +45,9 @@ import { trackEvent } from "@/lib/telemetry/client";
 import type { SettingsSection } from "@/lib/telemetry/schema";
 import type { AppConfig } from "@/types/api";
 
+/** 本次浏览器会话内已验证过设置密码的标记 */
+const SETTINGS_UNLOCK_KEY = "wrong-notebook-settings-unlocked";
+
 interface SettingsTabProps {
     value: string;
     icon: ReactNode;
@@ -72,6 +77,10 @@ export function SettingsDialog() {
     const [saving, setSaving] = useState(false);
     const [loading, setLoading] = useState(false);
     const [config, setConfig] = useState<AppConfig>({ aiProvider: 'minimax' });
+    const [unlocked, setUnlocked] = useState(false);
+    const [password, setPassword] = useState("");
+    const [unlocking, setUnlocking] = useState(false);
+    const [unlockError, setUnlockError] = useState(false);
 
     const fetchSettings = useCallback(async () => {
         setLoading(true);
@@ -85,11 +94,42 @@ export function SettingsDialog() {
     }, []);
 
     useEffect(() => {
-        if (open) {
+        if (open && unlocked) {
             // eslint-disable-next-line react-hooks/set-state-in-effect -- 数据请求：进入页面或条件变化时加载，请求前后更新加载状态和结果
             fetchSettings();
         }
-    }, [open, fetchSettings]);
+    }, [open, unlocked, fetchSettings]);
+
+    // 打开弹窗时恢复本会话的解锁状态；未验证前不加载配置
+    useEffect(() => {
+        if (!open) return;
+        try {
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- 从会话存储恢复解锁状态
+            if (sessionStorage.getItem(SETTINGS_UNLOCK_KEY) === "1") setUnlocked(true);
+        } catch {
+            // 会话存储不可用时，每次都要求验证
+        }
+    }, [open]);
+
+    const handleUnlock = async () => {
+        if (!password) return;
+        setUnlocking(true);
+        setUnlockError(false);
+        try {
+            await apiClient.post("/api/user/verify-password", { password });
+            try {
+                sessionStorage.setItem(SETTINGS_UNLOCK_KEY, "1");
+            } catch {
+                // 存储不可用时只放行当前这次
+            }
+            setUnlocked(true);
+            setPassword("");
+        } catch {
+            setUnlockError(true);
+        } finally {
+            setUnlocking(false);
+        }
+    };
 
     const handleSaveSettings = async (section: SettingsSection) => {
         const validationError = validateAiConfig(config, t);
@@ -139,6 +179,28 @@ export function SettingsDialog() {
                     </DialogDescription>
                 </DialogHeader>
 
+                {!unlocked ? (
+                    <div className="space-y-3 py-4">
+                        <p className="text-sm text-muted-foreground">{t.settings?.lock?.desc}</p>
+                        <div className="space-y-2">
+                            <Label htmlFor="settings-lock-password">{t.settings?.lock?.password}</Label>
+                            <Input
+                                id="settings-lock-password"
+                                type="password"
+                                autoComplete="current-password"
+                                value={password}
+                                onChange={(event) => { setPassword(event.target.value); setUnlockError(false); }}
+                                onKeyDown={(event) => { if (event.key === "Enter") void handleUnlock(); }}
+                                placeholder={t.settings?.lock?.placeholder}
+                            />
+                        </div>
+                        {unlockError && <p className="text-sm text-destructive">{t.settings?.lock?.error}</p>}
+                        <Button className="w-full" onClick={() => void handleUnlock()} disabled={unlocking || !password}>
+                            {unlocking && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {t.settings?.lock?.submit}
+                        </Button>
+                    </div>
+                ) : (
                 <Tabs defaultValue="general" className="w-full">
                     <TabsList className="sticky top-0 z-10 flex h-auto w-full max-w-full justify-start gap-1 overflow-x-auto bg-card py-1 sm:justify-center">
                         <SettingsTab value="general" icon={<Languages className="h-4 w-4" />} label={t.settings?.tabs?.general || "General"} />
@@ -223,6 +285,7 @@ export function SettingsDialog() {
                         <AboutSettings />
                     </TabsContent>
                 </Tabs>
+                )}
             </DialogContent>
         </Dialog>
     );
