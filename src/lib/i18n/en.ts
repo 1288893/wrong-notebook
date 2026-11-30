@@ -676,6 +676,7 @@ export const en = {
             gradeFailed: "Your answer could not be checked automatically. Compare it with the answer below and choose the result yourself.",
             yourNotes: "Your Notes:",
             checkAnswer: "Check Answer",
+            revealRequiresSubmit: "Submit an answer first (it can be wrong) before viewing the correct answer.",
             hideAnswer: "Hide Answer",
             correctAnswer: "Correct Answer",
             detailedAnalysis: "Detailed Analysis",

@@ -676,6 +676,7 @@ export const zh = {
             gradeFailed: "暂时无法自动判定，请对照下方答案自行选择结果。",
             yourNotes: "你的笔记：",
             checkAnswer: "查看答案",
+            revealRequiresSubmit: "请先提交任意答案（可以是错误答案）才能查看正确答案。",
             hideAnswer: "隐藏答案",
             correctAnswer: "参考答案",
             detailedAnalysis: "详细解析",

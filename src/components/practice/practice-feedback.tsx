@@ -4,6 +4,7 @@ import { CheckCircle, Eye, Loader2, Send, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { toast } from "@/lib/feedback";
 
 interface PracticeFeedbackProps {
     isSubmitted: boolean;
@@ -21,6 +22,16 @@ interface PracticeFeedbackProps {
 export function PracticeFeedback({ isSubmitted, grading, isCorrect, gradeFailed, gradeReason, notes, canSubmit, onSubmit, onReveal }: PracticeFeedbackProps) {
     const { t } = useLanguage();
 
+    // 未提交任何答案前不允许直接看正确答案，避免「先看答案再作答」；
+    // 必须至少提交一次（可以答错）之后才会展示答案与解析。
+    const handleReveal = () => {
+        if (!isSubmitted) {
+            toast.info(t.practice.revealRequiresSubmit);
+            return;
+        }
+        onReveal();
+    };
+
     if (!isSubmitted) {
         return (
             <div className="flex flex-col sm:flex-row justify-center gap-2">
@@ -28,7 +39,7 @@ export function PracticeFeedback({ isSubmitted, grading, isCorrect, gradeFailed,
                     <Send className="mr-2 h-4 w-4" />
                     {t.app.submitAnswer || "Submit Answer"}
                 </Button>
-                <Button size="lg" variant="outline" onClick={onReveal} className="w-full md:w-auto">
+                <Button size="lg" variant="outline" onClick={handleReveal} className="w-full md:w-auto">
                     <Eye className="mr-2 h-4 w-4" />
                     {t.practice.checkAnswer || "Check Answer"}
                 </Button>
