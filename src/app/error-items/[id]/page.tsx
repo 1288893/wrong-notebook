@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageLoading } from "@/components/ui/page-loading";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDeleteVisibility } from "@/contexts/DeleteVisibilityContext";
 import { useQuestionNo } from "@/contexts/QuestionNumberingContext";
 import { apiClient } from "@/lib/api-client";
 import { confirmDialog, toast } from "@/lib/feedback";
@@ -35,6 +36,7 @@ export default function ErrorDetailPage() {
     const params = useParams();
     const router = useRouter();
     const { t, language } = useLanguage();
+    const { showDeleteButtons } = useDeleteVisibility();
     const [item, setItem] = useState<ErrorItemDetail | null>(null);
     const questionNoOf = useQuestionNo();
     usePageTitle(t.detail.title, item?.subject?.name, item ? questionNoOf(item) : null);
@@ -160,10 +162,12 @@ export default function ErrorDetailPage() {
                             </Button>
                         </Link>
                         {masteryStatus && <MasteryStatusBadge status={masteryStatus} className="h-8 self-center px-3" />}
-                        <Button variant="ghost" size="sm" onClick={deleteItem} className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40">
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            {t.detail.delete || "Delete"}
-                        </Button>
+                        {showDeleteButtons && (
+                            <Button variant="ghost" size="sm" onClick={deleteItem} className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40">
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                {t.detail.delete || "Delete"}
+                            </Button>
+                        )}
                     </div>
                 </div>
 

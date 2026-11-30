@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDeleteVisibility } from "@/contexts/DeleteVisibilityContext";
 import { apiClient } from "@/lib/api-client";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants/pagination";
 import { buildErrorListParams } from "@/lib/error-list/error-list-filters";
@@ -44,6 +45,7 @@ type KnowledgeFilterChange = {
 
 export function ErrorListContent({ subjectId, subjectName, tagSet = 'default', initialMastery, initialTag }: ErrorListContentProps) {
     const { t } = useLanguage();
+    const { showDeleteButtons } = useDeleteVisibility();
     const router = useRouter();
     const [items, setItems] = useState<ErrorItemSummary[]>([]);
     const [loading, setLoading] = useState(true);
@@ -261,7 +263,7 @@ export function ErrorListContent({ subjectId, subjectName, tagSet = 'default', i
             <Pagination page={page} totalPages={totalPages} total={total} pageSize={pageSize} onPageChange={setPage} />
 
             {isSelectMode && (
-                <ErrorListSelectionBar selectedIds={[...selectedIds]} deleting={isDeleting} onCancel={toggleSelectMode} onDelete={handleBatchDelete} onMoved={handleBatchMoved} onEdited={handleBatchEdited} />
+                <ErrorListSelectionBar selectedIds={[...selectedIds]} deleting={isDeleting} onCancel={toggleSelectMode} onDelete={handleBatchDelete} canDelete={showDeleteButtons} onMoved={handleBatchMoved} onEdited={handleBatchEdited} />
             )}
         </div>
     );

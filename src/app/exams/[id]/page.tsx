@@ -273,7 +273,7 @@ export default function ExamDetailPage() {
                     questions={paper.questions}
                     draft={draft}
                     onResultChange={(questionId, result) => setDraft((prev) => (prev ? { ...prev, [questionId]: result } : prev))}
-                    onDeleteAttempt={deleteAttempt}
+                    onDeleteAttempt={showDeleteButtons ? deleteAttempt : undefined}
                     onRegenerated={load}
                     uniformPreview={uniformPreview}
                     onSaveFigureScale={saveQuestionFigureScale}

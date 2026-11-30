@@ -18,7 +18,8 @@ interface ExamDetailQuestionsProps {
     /** 录入模式下的待保存结果；null 表示非录入模式 */
     draft: Record<string, PracticeResult | null> | null;
     onResultChange: (questionId: string, result: PracticeResult) => void;
-    onDeleteAttempt: (attemptId: string) => void;
+    /** 传入 undefined 时不渲染单条作答记录的删除入口（由「显示删除按钮」开关控制） */
+    onDeleteAttempt?: (attemptId: string) => void;
     onRegenerated: () => void;
     uniformPreview: { scale: number | null; align: FigureAlign | null };
     onSaveFigureScale: (questionId: string, figureScale: number, figureAlign: FigureAlign) => Promise<void>;

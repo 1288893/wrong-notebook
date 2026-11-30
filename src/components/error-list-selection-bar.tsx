@@ -14,13 +14,15 @@ interface ErrorListSelectionBarProps {
     deleting: boolean;
     onCancel: () => void;
     onDelete: () => void;
+    /** 是否显示批量删除按钮（由「显示删除按钮」开关控制，默认显示） */
+    canDelete?: boolean;
     /** 批量移动成功后由列表退出多选模式并刷新 */
     onMoved: () => void;
     /** 批量编辑成功后由列表刷新卡片，选中状态保留 */
     onEdited: () => void;
 }
 
-export function ErrorListSelectionBar({ selectedIds, deleting, onCancel, onDelete, onMoved, onEdited }: ErrorListSelectionBarProps) {
+export function ErrorListSelectionBar({ selectedIds, deleting, onCancel, onDelete, canDelete = true, onMoved, onEdited }: ErrorListSelectionBarProps) {
     const { t } = useLanguage();
     const [exportDialogOpen, setExportDialogOpen] = useState(false);
     const [moveDialogOpen, setMoveDialogOpen] = useState(false);
@@ -60,9 +62,11 @@ export function ErrorListSelectionBar({ selectedIds, deleting, onCancel, onDelet
                         {t.notebook.batchEdit}
                     </Button>
                     <Button variant="outline" onClick={onCancel}><X className="mr-2 h-4 w-4" />{t.notebook.cancelSelect}</Button>
-                    <Button variant="destructive" onClick={onDelete} disabled={selectedIds.length === 0 || deleting}>
-                        <Trash2 className="mr-2 h-4 w-4" />{t.notebook.deleteSelected}
-                    </Button>
+                    {canDelete && (
+                        <Button variant="destructive" onClick={onDelete} disabled={selectedIds.length === 0 || deleting}>
+                            <Trash2 className="mr-2 h-4 w-4" />{t.notebook.deleteSelected}
+                        </Button>
+                    )}
                 </div>
             </div>
 
