@@ -35,6 +35,10 @@ const mocks = vi.hoisted(() => ({
         findMany: vi.fn(),
         create: vi.fn(),
     },
+    // 列表接口用 groupBy 汇总各难度练习进度
+    mockPrismaPracticeRecord: {
+        groupBy: vi.fn(),
+    },
     mockSession: {
         user: {
             email: 'user@example.com',
@@ -52,12 +56,14 @@ vi.mock('@/lib/prisma', () => ({
         knowledgeTag: mocks.mockPrismaKnowledgeTag,
         subject: mocks.mockPrismaSubject,
         paperGroup: mocks.mockPrismaPaperGroup,
+        practiceRecord: mocks.mockPrismaPracticeRecord,
         $transaction: vi.fn(async (callback: (client: unknown) => Promise<unknown>) => callback({
             user: mocks.mockPrismaUser,
             errorItem: mocks.mockPrismaErrorItem,
             knowledgeTag: mocks.mockPrismaKnowledgeTag,
             subject: mocks.mockPrismaSubject,
             paperGroup: mocks.mockPrismaPaperGroup,
+            practiceRecord: mocks.mockPrismaPracticeRecord,
         })),
     },
 }));
@@ -97,6 +103,7 @@ describe('/api/error-items', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        mocks.mockPrismaPracticeRecord.groupBy.mockResolvedValue([]);
         mocks.mockPrismaUser.findUnique.mockResolvedValue(mockUser);
         // 流水号计数器自增后返回新编号
         mocks.mockPrismaUser.update.mockResolvedValue({ errorItemSeq: 1000 });
