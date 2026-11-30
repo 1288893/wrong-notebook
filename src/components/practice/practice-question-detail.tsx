@@ -96,7 +96,6 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
                 notes={session.notes}
                 canSubmit={!!session.userAnswer.trim()}
                 onSubmit={session.submitAnswer}
-                onReveal={session.revealAnswer}
             />
 
             {session.showAnswer && (

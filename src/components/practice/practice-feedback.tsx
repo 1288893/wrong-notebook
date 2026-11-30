@@ -1,10 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { CheckCircle, Eye, Loader2, Send, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { toast } from "@/lib/feedback";
 
 interface PracticeFeedbackProps {
     isSubmitted: boolean;
@@ -15,34 +15,38 @@ interface PracticeFeedbackProps {
     notes: string;
     canSubmit: boolean;
     onSubmit: () => void;
-    onReveal: () => void;
 }
 
 /** 作答后的区域：未提交时显示提交/看答案按钮，判题中显示进度，判题后显示对错与 AI 判定依据 */
-export function PracticeFeedback({ isSubmitted, grading, isCorrect, gradeFailed, gradeReason, notes, canSubmit, onSubmit, onReveal }: PracticeFeedbackProps) {
+export function PracticeFeedback({ isSubmitted, grading, isCorrect, gradeFailed, gradeReason, notes, canSubmit, onSubmit }: PracticeFeedbackProps) {
     const { t } = useLanguage();
-
-    // 未提交任何答案前不允许直接看正确答案，避免「先看答案再作答」；
-    // 必须至少提交一次（可以答错）之后才会展示答案与解析。
-    const handleReveal = () => {
-        if (!isSubmitted) {
-            toast.info(t.practice.revealRequiresSubmit);
-            return;
-        }
-        onReveal();
-    };
+    // 未提交就点「查看答案」时，在按钮上方就地提示，不弹全局浮层
+    const [revealHintVisible, setRevealHintVisible] = useState(false);
 
     if (!isSubmitted) {
         return (
-            <div className="flex flex-col sm:flex-row justify-center gap-2">
-                <Button size="lg" onClick={onSubmit} disabled={!canSubmit} className="w-full md:w-auto">
-                    <Send className="mr-2 h-4 w-4" />
-                    {t.app.submitAnswer || "Submit Answer"}
-                </Button>
-                <Button size="lg" variant="outline" onClick={handleReveal} className="w-full md:w-auto">
-                    <Eye className="mr-2 h-4 w-4" />
-                    {t.practice.checkAnswer || "Check Answer"}
-                </Button>
+            <div className="space-y-2">
+                {revealHintVisible && (
+                    <div
+                        role="status"
+                        className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                        <span>{t.practice.revealRequiresSubmit}</span>
+                        <Button size="sm" variant="outline" className="shrink-0" onClick={() => setRevealHintVisible(false)}>
+                            {t.common.confirm || "确定"}
+                        </Button>
+                    </div>
+                )}
+                <div className="flex flex-col sm:flex-row justify-center gap-2">
+                    <Button size="lg" onClick={onSubmit} disabled={!canSubmit} className="w-full md:w-auto">
+                        <Send className="mr-2 h-4 w-4" />
+                        {t.app.submitAnswer || "Submit Answer"}
+                    </Button>
+                    <Button size="lg" variant="outline" onClick={() => setRevealHintVisible(true)} className="w-full md:w-auto">
+                        <Eye className="mr-2 h-4 w-4" />
+                        {t.practice.checkAnswer || "Check Answer"}
+                    </Button>
+                </div>
             </div>
         );
     }
