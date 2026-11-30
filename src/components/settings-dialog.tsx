@@ -79,6 +79,8 @@ export function SettingsDialog() {
     const [password, setPassword] = useState("");
     const [unlocking, setUnlocking] = useState(false);
     const [unlockError, setUnlockError] = useState(false);
+    // 先只读、聚焦后才可编辑：浏览器密码管理器不会往只读字段里自动填充
+    const [passwordEditable, setPasswordEditable] = useState(false);
 
     const fetchSettings = useCallback(async () => {
         setLoading(true);
@@ -101,8 +103,11 @@ export function SettingsDialog() {
     // 打开弹窗时检查解锁状态：绑定当前账号、且过了有效期就要求重新验证
     useEffect(() => {
         if (!open) return;
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- 打开时按账号与有效期恢复解锁状态
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- 打开时按账号与有效期恢复解锁状态，并清空上次输入
         setUnlocked(isSettingsUnlocked(userId));
+        setPassword("");
+        setUnlockError(false);
+        setPasswordEditable(false);
     }, [open, userId]);
 
     const handleUnlock = async () => {
@@ -176,8 +181,16 @@ export function SettingsDialog() {
                             <Label htmlFor="settings-lock-password">{t.settings?.lock?.password}</Label>
                             <Input
                                 id="settings-lock-password"
+                                name="settings-unlock-code"
                                 type="password"
-                                autoComplete="current-password"
+                                // 不继承登录页保存的账号密码：new-password + 聚焦前只读，
+                                // 密码管理器不会自动填充这个字段
+                                autoComplete="new-password"
+                                autoCapitalize="off"
+                                autoCorrect="off"
+                                spellCheck={false}
+                                readOnly={!passwordEditable}
+                                onFocus={() => setPasswordEditable(true)}
                                 value={password}
                                 onChange={(event) => { setPassword(event.target.value); setUnlockError(false); }}
                                 onKeyDown={(event) => { if (event.key === "Enter") void handleUnlock(); }}
