@@ -1,10 +1,10 @@
 /**
- * 设置页的解锁状态：绑定当前账号、带过期时间。
+ * 设置页的解锁状态：只保存在内存中，绑定当前账号并带过期时间。
  *
- * 只存在 sessionStorage：关闭标签页即失效；同时限制有效期，避免「验证一次后一直免验证」。
+ * 不使用 sessionStorage / localStorage：
+ * - 登录页依赖 sessionStorage 的标记，设置这边不再掺和，避免互相影响；
+ * - 刷新页面、退出再登录、关闭标签页都会重新要求验证，不会被同标签页的会话标记绕过。
  */
-
-const STORAGE_KEY = "wrong-notebook-settings-unlock";
 
 /** 解锁有效期：15 分钟 */
 export const SETTINGS_UNLOCK_TTL_MS = 15 * 60 * 1000;
@@ -14,24 +14,13 @@ interface UnlockRecord {
     expiresAt: number;
 }
 
-function readRecord(): UnlockRecord | null {
-    try {
-        const raw = sessionStorage.getItem(STORAGE_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw) as Partial<UnlockRecord>;
-        if (typeof parsed.userId !== "string" || typeof parsed.expiresAt !== "number") return null;
-        return { userId: parsed.userId, expiresAt: parsed.expiresAt };
-    } catch {
-        return null;
-    }
-}
+let unlocked: UnlockRecord | null = null;
 
-/** 当前账号是否仍处于解锁有效期内；账号不一致或已过期都会清掉记录 */
+/** 当前账号是否仍处于解锁有效期内；账号不一致或已过期都会清除记录 */
 export function isSettingsUnlocked(userId: string): boolean {
-    const record = readRecord();
-    if (!record || !userId || record.userId !== userId) return false;
-    if (record.expiresAt <= Date.now()) {
-        clearSettingsUnlock();
+    if (!unlocked || !userId || unlocked.userId !== userId) return false;
+    if (unlocked.expiresAt <= Date.now()) {
+        unlocked = null;
         return false;
     }
     return true;
@@ -40,18 +29,10 @@ export function isSettingsUnlocked(userId: string): boolean {
 /** 验证通过后记录解锁状态与过期时间 */
 export function markSettingsUnlocked(userId: string): void {
     if (!userId) return;
-    try {
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ userId, expiresAt: Date.now() + SETTINGS_UNLOCK_TTL_MS } satisfies UnlockRecord));
-    } catch {
-        // 存储不可用时只放行当前这次
-    }
+    unlocked = { userId, expiresAt: Date.now() + SETTINGS_UNLOCK_TTL_MS };
 }
 
-/** 退出登录等场景下主动清空，换账号或重新登录都需要重新验证 */
+/** 退出登录等场景下主动清空 */
 export function clearSettingsUnlock(): void {
-    try {
-        sessionStorage.removeItem(STORAGE_KEY);
-    } catch {
-        // 存储不可用，忽略
-    }
+    unlocked = null;
 }
