@@ -7,6 +7,7 @@ import { EulaSummary } from "@/components/eula/eula-summary";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "@/lib/feedback";
+import { clearSettingsUnlock } from "@/lib/settings-lock";
 import { frontendLogger } from "@/lib/frontend-logger";
 import type { EulaStatus } from "@/lib/eula/types";
 
@@ -50,7 +51,7 @@ export function EulaUpgradeDialog({ status, onAccept }: EulaUpgradeDialogProps) 
                 )}
                 <EulaSummary />
                 <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                    <Button variant="outline" onClick={() => signOut({ callbackUrl: "/login" })} disabled={busy}>
+                    <Button variant="outline" onClick={() => { clearSettingsUnlock(); void signOut({ callbackUrl: "/login" }); }} disabled={busy}>
                         {t.eula.logout}
                     </Button>
                     <Button onClick={handleAccept} disabled={busy}>

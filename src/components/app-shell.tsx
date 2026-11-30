@@ -18,6 +18,7 @@ import { APP_BRAND, getMobileNavItems, NAV_ITEMS, isBarePath } from "@/lib/app-n
 import { useEulaGate } from "@/lib/hooks/use-eula-gate";
 import { usePageTelemetry } from "@/lib/hooks/use-page-telemetry";
 import { useSetupRedirect } from "@/lib/hooks/use-setup-redirect";
+import { clearSettingsUnlock } from "@/lib/settings-lock";
 import { cn } from "@/lib/utils";
 
 /** 全局导航外壳：桌面端顶部导航栏，移动端顶部标题栏 + 底部标签栏 */
@@ -100,7 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             variant="ghost"
                             size="icon"
                             className="rounded-full text-foreground hover:text-destructive"
-                            onClick={() => signOut({ callbackUrl: "/login" })}
+                            onClick={() => { clearSettingsUnlock(); void signOut({ callbackUrl: "/login" }); }}
                             title={t.app.logout}
                         >
                             <LogOut className="h-5 w-5" />

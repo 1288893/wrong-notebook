@@ -882,7 +882,7 @@ export const en = {
             desc: "Manage your preferences and data.",
             lock: {
                 title: "Verification required",
-                desc: "Enter your account password to continue, so settings cannot be changed by accident. You will not be asked again in this browser session.",
+                desc: "Enter your account password to continue, so settings cannot be changed by accident. The verification lasts 15 minutes; signing out requires it again.",
                 password: "Account password",
                 placeholder: "Enter your current password",
                 submit: "Verify and open",

@@ -36,6 +36,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useQuestionNumbering } from "@/contexts/QuestionNumberingContext";
 import { useTimeZone } from "@/contexts/TimeZoneContext";
 import { apiClient } from "@/lib/api-client";
+import { isSettingsUnlocked, markSettingsUnlocked } from "@/lib/settings-lock";
 import { validateAiConfig } from "@/lib/ai-config-validation";
 import { DEFAULT_TIME_ZONE } from "@/lib/date-time";
 import { DEFAULT_QUESTION_NUMBERING, isQuestionNumbering } from "@/lib/seq-no/seq-no-format";
@@ -44,9 +45,6 @@ import { frontendLogger } from "@/lib/frontend-logger";
 import { trackEvent } from "@/lib/telemetry/client";
 import type { SettingsSection } from "@/lib/telemetry/schema";
 import type { AppConfig } from "@/types/api";
-
-/** 本次浏览器会话内已验证过设置密码的标记 */
-const SETTINGS_UNLOCK_KEY = "wrong-notebook-settings-unlocked";
 
 interface SettingsTabProps {
     value: string;
@@ -100,16 +98,12 @@ export function SettingsDialog() {
         }
     }, [open, unlocked, fetchSettings]);
 
-    // 打开弹窗时恢复本会话的解锁状态；未验证前不加载配置
+    // 打开弹窗时检查解锁状态：绑定当前账号、且过了有效期就要求重新验证
     useEffect(() => {
         if (!open) return;
-        try {
-            // eslint-disable-next-line react-hooks/set-state-in-effect -- 从会话存储恢复解锁状态
-            if (sessionStorage.getItem(SETTINGS_UNLOCK_KEY) === "1") setUnlocked(true);
-        } catch {
-            // 会话存储不可用时，每次都要求验证
-        }
-    }, [open]);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- 打开时按账号与有效期恢复解锁状态
+        setUnlocked(isSettingsUnlocked(userId));
+    }, [open, userId]);
 
     const handleUnlock = async () => {
         if (!password) return;
@@ -117,11 +111,7 @@ export function SettingsDialog() {
         setUnlockError(false);
         try {
             await apiClient.post("/api/user/verify-password", { password });
-            try {
-                sessionStorage.setItem(SETTINGS_UNLOCK_KEY, "1");
-            } catch {
-                // 存储不可用时只放行当前这次
-            }
+            markSettingsUnlocked(userId);
             setUnlocked(true);
             setPassword("");
         } catch {

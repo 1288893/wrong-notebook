@@ -12,6 +12,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { apiClient, ApiError } from "@/lib/api-client";
 import { toast } from "@/lib/feedback";
 import { frontendLogger } from "@/lib/frontend-logger";
+import { clearSettingsUnlock } from "@/lib/settings-lock";
 
 interface DeleteAccountSettingsProps {
     isAdmin: boolean;
@@ -38,6 +39,7 @@ export function DeleteAccountSettings({ isAdmin }: DeleteAccountSettingsProps) {
         try {
             await apiClient.delete("/api/user", { body: JSON.stringify({ password }) });
             toast.success(text.success);
+            clearSettingsUnlock();
             await signOut({ callbackUrl: "/login" });
         } catch (error) {
             const wrongPassword = error instanceof ApiError && error.status === 400;
