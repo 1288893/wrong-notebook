@@ -33,7 +33,7 @@ export function PracticeFeedback({ isSubmitted, grading, isCorrect, gradeFailed,
                     >
                         <span>{t.practice.revealRequiresSubmit}</span>
                         <Button size="sm" variant="outline" className="shrink-0" onClick={() => setRevealHintVisible(false)}>
-                            {t.common.confirm || "确定"}
+                            {t.common.ok || "OK"}
                         </Button>
                     </div>
                 )}

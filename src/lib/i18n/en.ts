@@ -64,6 +64,7 @@ export const en = {
 
             cancel: "Cancel",
             confirm: "Confirm",
+            ok: "OK",
             back: "Back",
             delete: "Delete",
             default: "Default",
