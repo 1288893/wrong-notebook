@@ -163,6 +163,8 @@ export interface UserProfile {
     fixedGradeSemester?: string | null;
     enableGeogebra?: boolean;
     enableSvgAnimation?: boolean;
+    /** 是否显示删除按钮（关闭后练习、复习、试卷等页面的删除入口隐藏） */
+    showDeleteButtons?: boolean;
     /** 界面主题偏好：system / light / dark */
     themePreference?: string;
     /** 手机底部第 4 个入口：exams / review */

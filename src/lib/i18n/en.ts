@@ -1601,6 +1601,8 @@ export const en = {
             enableGeogebra: "GeoGebra interactive demo",
             enableGeogebraDesc: "When on, question pages show the GeoGebra demo section, where AI can generate an interactive figure for the question.",
             enableSvgAnimation: "SVG animated explanation",
+            showDeleteButtons: "Show delete buttons",
+            showDeleteButtonsDesc: "When off, delete actions on practice, review and exam pages are hidden to prevent accidental or intentional deletion. Data can still be restored from a backup.",
             enableSvgAnimationDesc: "When on, question pages show the SVG animation section, where AI can generate a step-by-step animated explanation for the question.",
             preferenceSaved: "Preference saved",
             preferenceSaveFailed: "Failed to save preference",

@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDeleteVisibility } from "@/contexts/DeleteVisibilityContext";
 import { apiClient } from "@/lib/api-client";
 import { getApiErrorMessage } from "@/lib/error-message";
 import { confirmDialog, toast } from "@/lib/feedback";
@@ -39,6 +40,7 @@ function attemptTone(attempt: PracticeQuestionSummary["lastAttempt"]): "correct"
 /** 智能练习独立入口：按错题本、知识点、难度与作答状态浏览已生成的变式题 */
 export function PracticeHistory() {
     const { t } = useLanguage();
+    const { showDeleteButtons } = useDeleteVisibility();
     const [notebooks, setNotebooks] = useState<Notebook[]>([]);
     const [items, setItems] = useState<PracticeQuestionSummary[]>([]);
     const [total, setTotal] = useState(0);
@@ -200,17 +202,19 @@ export function PracticeHistory() {
                                     </CardContent>
                                 </Card>
                             </Link>
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                className="absolute bottom-1 right-1"
-                                onClick={() => void handleDelete(item.id)}
-                                disabled={busyId === item.id}
-                            >
-                                <Trash2 className="mr-1 h-4 w-4" />
-                                {t.practice.history?.delete || "Delete"}
-                            </Button>
+                            {showDeleteButtons && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    className="absolute bottom-1 right-1"
+                                    onClick={() => void handleDelete(item.id)}
+                                    disabled={busyId === item.id}
+                                >
+                                    <Trash2 className="mr-1 h-4 w-4" />
+                                    {t.practice.history?.delete || "Delete"}
+                                </Button>
+                            )}
                         </div>
                         );
                     })}

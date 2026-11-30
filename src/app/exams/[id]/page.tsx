@@ -15,6 +15,7 @@ import { ExamFigureScaleBar } from "@/components/exam/exam-figure-scale-bar";
 import { ExamStatusBadge } from "@/components/exam/exam-status-badge";
 import { ExamDetailQuestions } from "./exam-detail-questions";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDeleteVisibility } from "@/contexts/DeleteVisibilityContext";
 import { usePageTitle } from "@/lib/page-title";
 import { apiClient, ApiError } from "@/lib/api-client";
 import { useRunningTask } from "@/lib/hooks/use-running-task";
@@ -30,6 +31,7 @@ export default function ExamDetailPage() {
     const params = useParams();
     const router = useRouter();
     const { t, language } = useLanguage();
+    const { showDeleteButtons } = useDeleteVisibility();
     const paperId = params.id as string;
     const [paper, setPaper] = useState<ExamPaperDetail | null>(null);
     usePageTitle(t.exam.title, paper?.title);
@@ -230,10 +232,12 @@ export default function ExamDetailPage() {
                             {retryRunning ? t.exam.questionPending : t.exam.retryFailed}
                         </Button>
                     )}
-                    <Button variant="ghost" size="sm" onClick={deletePaper} className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 sm:ml-auto">
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        {t.exam.delete}
-                    </Button>
+                    {showDeleteButtons && (
+                        <Button variant="ghost" size="sm" onClick={deletePaper} className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 sm:ml-auto">
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            {t.exam.delete}
+                        </Button>
+                    )}
                 </div>
 
                 {paper.questions.length < paper.requestedCount && (

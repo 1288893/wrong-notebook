@@ -12,6 +12,7 @@ import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { PracticeRecordForm } from "@/components/practice-record-form";
 import { QuestionFigure } from "@/components/question-figure";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDeleteVisibility } from "@/contexts/DeleteVisibilityContext";
 import { apiClient } from "@/lib/api-client";
 import { toast, confirmDialog } from "@/lib/feedback";
 import { isMastered } from "@/lib/mastery-status";
@@ -36,6 +37,7 @@ export const RESULT_BADGE_CLASS: Record<string, string> = {
 export function MasteryPanel({ errorItemId, onMasteryStatusChange }: MasteryPanelProps) {
     const { timeZone } = useTimeZone();
     const { t } = useLanguage();
+    const { showDeleteButtons } = useDeleteVisibility();
     const [data, setData] = useState<PracticeHistoryResponse | null>(null);
     const [expanded, setExpanded] = useState<string | null>(null);
     const [polls, setPolls] = useState(0);
@@ -163,15 +165,17 @@ export function MasteryPanel({ errorItemId, onMasteryStatusChange }: MasteryPane
                                                 </span>
                                             )}
                                         </button>
-                                        <button
-                                            type="button"
-                                            aria-label={t.mastery.deleteRecord}
-                                            title={t.mastery.deleteRecord}
-                                            className="shrink-0 rounded p-1 text-muted-foreground hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-600 dark:hover:text-red-400"
-                                            onClick={() => deleteRecord(record.id)}
-                                        >
-                                            <Trash2 className="h-4 w-4" />
-                                        </button>
+                                        {showDeleteButtons && (
+                                            <button
+                                                type="button"
+                                                aria-label={t.mastery.deleteRecord}
+                                                title={t.mastery.deleteRecord}
+                                                className="shrink-0 rounded p-1 text-muted-foreground hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-600 dark:hover:text-red-400"
+                                                onClick={() => deleteRecord(record.id)}
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </button>
+                                        )}
                                     </div>
                                     {expanded === record.id && (record.questionText || record.mistakeAnalysis || record.wrongAnswerText) && (
                                         <div className="space-y-2 rounded-md bg-muted/40 p-3">
