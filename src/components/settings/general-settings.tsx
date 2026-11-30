@@ -11,6 +11,7 @@ import { MasteryThresholdSetting } from "@/components/settings/mastery-threshold
 import { MobileNavPreferenceSetting } from "@/components/settings/mobile-nav-preference-setting";
 import { QuestionGradeSetting } from "@/components/settings/question-grade-setting";
 import { SvgAnimationPreferenceSetting } from "@/components/settings/svg-animation-preference-setting";
+import { DeleteVisibilitySetting } from "@/components/settings/delete-visibility-setting";
 import { QuestionNumberingSetting } from "@/components/settings/question-numbering-setting";
 import { FigureReviewSetting } from "@/components/settings/figure-review-setting";
 import { TimeZoneSetting } from "@/components/settings/time-zone-setting";
@@ -89,6 +90,7 @@ export function GeneralSettings({ config, setConfig, isAdmin, disabled }: Genera
             <ImportPreferenceSetting />
             <QuestionGradeSetting />
             <SvgAnimationPreferenceSetting />
+            <DeleteVisibilitySetting />
             <GeogebraPreferenceSetting />
             <DuplicateThresholdSetting />
             <MasteryThresholdSetting />

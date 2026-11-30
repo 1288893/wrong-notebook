@@ -5,6 +5,7 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import { SessionProvider } from "next-auth/react";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { MobileNavProvider } from "@/contexts/MobileNavContext";
+import { DeleteVisibilityProvider } from "@/contexts/DeleteVisibilityContext";
 import { QuestionNumberingProvider } from "@/contexts/QuestionNumberingContext";
 import { TimeZoneProvider } from "@/contexts/TimeZoneContext";
 import { AiConsentDialog } from "@/components/ai-consent-dialog";
@@ -24,7 +25,8 @@ export function Providers({ children, timeZone, questionNumbering }: { children:
         <SessionProvider>
             <ThemeProvider>
                 <MobileNavProvider>
-                    <LanguageProvider>
+                    <DeleteVisibilityProvider>
+                        <LanguageProvider>
                         <TimeZoneProvider initialTimeZone={timeZone}>
                             <QuestionNumberingProvider initialNumbering={questionNumbering}>
                                 <OutdatedBrowserNotice />
@@ -35,7 +37,8 @@ export function Providers({ children, timeZone, questionNumbering }: { children:
                                 <ServiceWorkerRegister />
                             </QuestionNumberingProvider>
                         </TimeZoneProvider>
-                    </LanguageProvider>
+                        </LanguageProvider>
+                    </DeleteVisibilityProvider>
                 </MobileNavProvider>
             </ThemeProvider>
         </SessionProvider>

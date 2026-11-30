@@ -31,6 +31,7 @@ const userUpdateSchema = z.object({
     confirmBeforeImport: z.boolean().optional(),
     enableGeogebra: z.boolean().optional(),
     enableSvgAnimation: z.boolean().optional(),
+    showDeleteButtons: z.boolean().optional(),
     themePreference: z.enum(THEME_PREFERENCES).optional(),
     mobileNavFourth: z.enum(MOBILE_NAV_FOURTH_OPTIONS).optional(),
     questionDuplicateThreshold: z.number().min(1).max(100).multipleOf(0.01).optional(),
@@ -61,6 +62,7 @@ export async function GET() {
                 confirmBeforeImport: true,
                 enableGeogebra: true,
                 enableSvgAnimation: true,
+                showDeleteButtons: true,
                 themePreference: true,
                 mobileNavFourth: true,
                 questionDuplicateThreshold: true,
@@ -86,7 +88,7 @@ export async function GET() {
 async function handlePatch(req: Request, { session, user }: AuthenticatedContext) {
     try {
         const body = await req.json();
-        const { name, email, password, educationStage, enrollmentYear, gradeRecognitionMode, fixedGradeSemester, confirmBeforeImport, enableGeogebra, enableSvgAnimation, themePreference, mobileNavFourth, questionDuplicateThreshold, masteryThreshold } = userUpdateSchema.parse(body);
+        const { name, email, password, educationStage, enrollmentYear, gradeRecognitionMode, fixedGradeSemester, confirmBeforeImport, enableGeogebra, enableSvgAnimation, showDeleteButtons, themePreference, mobileNavFourth, questionDuplicateThreshold, masteryThreshold } = userUpdateSchema.parse(body);
 
         const updateData: Prisma.UserUpdateInput = {};
         if (gradeRecognitionMode !== undefined) updateData.gradeRecognitionMode = gradeRecognitionMode;
@@ -106,6 +108,9 @@ async function handlePatch(req: Request, { session, user }: AuthenticatedContext
         }
         if (typeof enableSvgAnimation === 'boolean') {
             updateData.enableSvgAnimation = enableSvgAnimation;
+        }
+        if (typeof showDeleteButtons === 'boolean') {
+            updateData.showDeleteButtons = showDeleteButtons;
         }
         if (themePreference) {
             updateData.themePreference = themePreference;
@@ -156,6 +161,7 @@ async function handlePatch(req: Request, { session, user }: AuthenticatedContext
                     confirmBeforeImport: true,
                     enableGeogebra: true,
                     enableSvgAnimation: true,
+                    showDeleteButtons: true,
                     themePreference: true,
                     mobileNavFourth: true,
                     questionDuplicateThreshold: true,

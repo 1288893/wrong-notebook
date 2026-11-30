@@ -1600,6 +1600,8 @@ export const zh = {
             enableGeogebra: "GeoGebra 动态演示",
             enableGeogebraDesc: "开启后，题目页面会显示 GeoGebra 动态演示区域，可由 AI 为题目生成交互式图形。",
             enableSvgAnimation: "SVG 动画讲解",
+            showDeleteButtons: "显示删除按钮",
+            showDeleteButtonsDesc: "关闭后，练习、复习、试卷等页面的删除入口会隐藏，避免误删或被孩子删除；数据仍可通过备份恢复。",
             enableSvgAnimationDesc: "开启后，题目页面会显示 SVG 动画讲解区域，可由 AI 为题目生成分步骤的动画讲解。",
             preferenceSaved: "设置已保存",
             preferenceSaveFailed: "保存设置失败",

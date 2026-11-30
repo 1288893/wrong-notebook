@@ -32,6 +32,7 @@ model User {
   masteryThreshold Int @default(50) // 百分比，掌握概率达到此值视为已掌握
   enableGeogebra Boolean @default(false) // 是否显示 GeoGebra 动态演示
   enableSvgAnimation Boolean @default(true) // 是否显示 SVG 动画讲解
+  showDeleteButtons Boolean @default(true) // 是否显示删除按钮（关闭后练习、复习、试卷等页面的删除入口隐藏，防止误删）
   themePreference String @default("system") // 界面主题：system 跟随系统、light 浅色、dark 深色
   mobileNavFourth String @default("exams") // 手机底部第 4 个入口：exams 试卷 | review 复习
   aiDataConsentAt DateTime? // 同意将题目等数据发送给第三方 AI 服务商的时间；为空表示尚未同意，AI 功能不可用
