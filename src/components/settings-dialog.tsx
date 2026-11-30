@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import type { CSSProperties } from "react";
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -79,8 +80,6 @@ export function SettingsDialog() {
     const [password, setPassword] = useState("");
     const [unlocking, setUnlocking] = useState(false);
     const [unlockError, setUnlockError] = useState(false);
-    // 先只读、聚焦后才可编辑：浏览器密码管理器不会往只读字段里自动填充
-    const [passwordEditable, setPasswordEditable] = useState(false);
 
     const fetchSettings = useCallback(async () => {
         setLoading(true);
@@ -107,7 +106,6 @@ export function SettingsDialog() {
         setUnlocked(isSettingsUnlocked(userId));
         setPassword("");
         setUnlockError(false);
-        setPasswordEditable(false);
     }, [open, userId]);
 
     const handleUnlock = async () => {
@@ -179,18 +177,24 @@ export function SettingsDialog() {
                         <p className="text-sm text-muted-foreground">{t.settings?.lock?.desc}</p>
                         <div className="space-y-2">
                             <Label htmlFor="settings-lock-password">{t.settings?.lock?.password}</Label>
+                            {/*
+                              刻意不用 type="password"：
+                              浏览器密码管理器只认密码类型（以及 current-password 语义）的输入框，
+                              用 type="password" 时它会把登录页保存的账号密码直接填进来，
+                              等于这道验证形同虚设。改成普通文本框后不再进入密码管理器的识别范围，
+                              显示层再用 -webkit-text-security: disc 手动遮罩成圆点
+                              （Chrome / Edge / Safari / Firefox 133+ 支持），
+                              同时关掉自动完成、拼写检查与首字母大写，避免输入法/自动填充干扰。
+                            */}
                             <Input
                                 id="settings-lock-password"
                                 name="settings-unlock-code"
-                                type="password"
-                                // 不继承登录页保存的账号密码：new-password + 聚焦前只读，
-                                // 密码管理器不会自动填充这个字段
-                                autoComplete="new-password"
+                                type="text"
+                                autoComplete="off"
                                 autoCapitalize="off"
                                 autoCorrect="off"
                                 spellCheck={false}
-                                readOnly={!passwordEditable}
-                                onFocus={() => setPasswordEditable(true)}
+                                style={{ WebkitTextSecurity: "disc" } as CSSProperties}
                                 value={password}
                                 onChange={(event) => { setPassword(event.target.value); setUnlockError(false); }}
                                 onKeyDown={(event) => { if (event.key === "Enter") void handleUnlock(); }}
