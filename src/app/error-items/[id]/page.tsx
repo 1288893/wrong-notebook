@@ -199,7 +199,7 @@ export default function ErrorDetailPage() {
                 </div>
 
                 <div className="grid gap-6 lg:grid-cols-2">
-                    <SolutionMethods source="error-item" id={item.id}>
+                    <SolutionMethods source="error-item" id={item.id} questionText={item.questionText}>
                         <MarkdownFieldCard
                             title={t.detail.analysis}
                             value={item.analysis}

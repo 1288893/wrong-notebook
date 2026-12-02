@@ -140,6 +140,8 @@ export const zh = {
             running: "正在生成解题方法…",
             title: "三种解题方法",
             back: "返回原解析",
+            viewSaved: "查看已生成的3种解法",
+            regenerate: "重新生成",
             failed: "生成失败，请稍后重试",
         },
         review: {

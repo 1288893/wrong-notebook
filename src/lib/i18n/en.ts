@@ -140,6 +140,8 @@ export const en = {
             running: "Generating solution methods…",
             title: "Three solution methods",
             back: "Back to original analysis",
+            viewSaved: "View generated methods",
+            regenerate: "Regenerate",
             failed: "Failed to generate. Please try again.",
         },
         review: {
