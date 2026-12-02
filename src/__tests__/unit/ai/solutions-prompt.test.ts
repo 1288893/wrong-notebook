@@ -21,6 +21,14 @@ describe('generateSolutionsRequest', () => {
         expect(request.system).toContain('技巧高超');
     });
 
+    it('解题步骤要求按高考阅卷标准写全，不能只给关键步骤', () => {
+        expect(request.system).toContain('高考阅卷');
+        expect(request.system).toContain('不能只写关键步骤');
+        // 允许标注关键步骤，但必须在完整步骤之上
+        expect(request.system).toContain('关键步骤');
+        expect(request.system).toContain('不能以标注代替完整过程');
+    });
+
     it('题目与知识范围通过 data 传入，不出现在系统提示词里', () => {
         expect(request.system).not.toContain('求 1+2+3 的值');
         expect(payload.data.questionText).toBe('求 1+2+3 的值');
