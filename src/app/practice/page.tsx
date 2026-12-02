@@ -21,6 +21,7 @@ import { usePracticeSession } from "@/lib/hooks/use-practice-session";
 import { PageHeader } from "@/components/ui/page-header";
 import { PracticeHistory } from "@/components/practice/practice-history";
 import { PracticeQuestionDetailView } from "@/components/practice/practice-question-detail";
+import { SolutionMethods } from "@/components/solution-methods";
 
 export const dynamic = 'force-dynamic';
 
@@ -155,7 +156,15 @@ function PracticeContent() {
                                     <CardTitle>{t.practice.detailedAnalysis}</CardTitle>
                                 </CardHeader>
                                 <CardContent className="space-y-4">
-                                    <MarkdownRenderer content={question.analysis} />
+                                    <SolutionMethods
+                                        source="inline"
+                                        errorItemId={errorItemId}
+                                        questionText={question.questionText}
+                                        answerText={question.answerText}
+                                        analysis={question.analysis}
+                                    >
+                                        <MarkdownRenderer content={question.analysis} />
+                                    </SolutionMethods>
                                 </CardContent>
                             </Card>
                         </div>

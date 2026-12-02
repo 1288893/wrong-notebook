@@ -10,6 +10,7 @@ import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { QuestionFigure } from "@/components/question-figure";
 import { PracticeFeedback } from "@/components/practice/practice-feedback";
 import { PracticeResultCard } from "@/components/practice-result-card";
+import { SolutionMethods } from "@/components/solution-methods";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePracticeQuestionSession } from "@/lib/hooks/use-practice-question-session";
 
@@ -124,7 +125,9 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
                             <CardTitle>{t.practice.detailedAnalysis}</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            <MarkdownRenderer content={question.analysis} />
+                            <SolutionMethods source="practice" id={detail.id} questionText={question.questionText} answerText={question.answerText} analysis={question.analysis}>
+                                <MarkdownRenderer content={question.analysis} />
+                            </SolutionMethods>
                         </CardContent>
                     </Card>
 

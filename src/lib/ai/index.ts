@@ -132,6 +132,8 @@ function methodRole(method: string, args: unknown[]): AiRouteRole {
     }
     // reanswerQuestion 的第 4 个参数是图片
     if (method === 'reanswerQuestion') return args[3] ? 'vision' : 'text';
+    // solveWithThreeMethods 的第 4 个参数同样是图片
+    if (method === 'solveWithThreeMethods') return args[3] ? 'vision' : 'text';
     return routeRole(method);
 }
 

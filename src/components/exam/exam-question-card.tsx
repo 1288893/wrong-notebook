@@ -19,6 +19,7 @@ import { useQuestionNo } from "@/contexts/QuestionNumberingContext";
 import { stripFigureDescriptions } from "@/lib/question/question-similarity";
 import type { FigureAlign } from "@/lib/figure-scale";
 import type { ExamMode, ExamQuestionDetail, PracticeResult } from "@/types/api";
+import { SolutionMethods } from "@/components/solution-methods";
 
 interface ExamQuestionCardProps {
     paperId: string;
@@ -173,7 +174,11 @@ export function ExamQuestionCard({
                         {showAnswer && (
                             <div className="space-y-2 rounded-md bg-muted/40 p-3">
                                 {question.answerText && <MarkdownRenderer content={question.answerText} className="font-semibold" />}
-                                {question.analysis && <MarkdownRenderer content={question.analysis} />}
+                                {question.analysis && (
+                                    <SolutionMethods source="exam" id={question.id} questionText={question.questionText} answerText={question.answerText} analysis={question.analysis}>
+                                        <MarkdownRenderer content={question.analysis} />
+                                    </SolutionMethods>
+                                )}
                             </div>
                         )}
                     </>

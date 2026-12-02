@@ -135,6 +135,13 @@ export const zh = {
             dueCount: "今日待复习",
             targetNotebook: "录入到：{name}",
         },
+        solutionMethods: {
+            button: "生成3种解题方法",
+            running: "正在生成解题方法…",
+            title: "三种解题方法",
+            back: "返回原解析",
+            failed: "生成失败，请稍后重试",
+        },
         review: {
             title: "今日复习",
             desc: "按 1、2、4、7、15、30 天的间隔安排复习。做对进入下一轮间隔，做错从头开始。",

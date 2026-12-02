@@ -1,10 +1,10 @@
 import "server-only";
 
-import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext } from "./types";
+import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult } from "./types";
 import type { LatexFixInput, LatexFixResult } from './latex-fix';
 import type { QuestionSplitInput, QuestionSplitResult } from './question-split';
 import type { TextFixInput, TextFixResult } from './text-fix';
-import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest } from './prompt-requests';
+import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest } from './prompt-requests';
 import { parseNarration, sanitizeSvgAnimation } from '../svg-animation';
 import type { NarrationSegment } from '../svg-animation';
 import { parseLatexFix } from './latex-fix';
@@ -284,8 +284,38 @@ export abstract class BaseAIProvider implements AIService {
         }
     }
 
-    async analyzeForGeogebra(questionText: string, answerText: string, analysis: string, previousErrors?: string): Promise<GeogebraAnalysisResult> {
-        const prompt = generateGeogebraRequest(questionText, answerText, analysis, previousErrors);
+    /**
+     * 针对同一道题生成 3 种思路本质不同的解题方法，只返回内容，不写库。
+     * 复用 reanswer 的任务通道（同一套路由、配额与超时），避免新增任务类型。
+     */
+    async solveWithThreeMethods(questionText: string, language: 'zh' | 'en' = 'zh', subject?: string | null, imageBase64?: string, gradeSemester?: string | null, context?: ReanswerContext): Promise<SolutionsResult> {
+        const prompt = generateSolutionsRequest(language, questionText, {
+            subject,
+            gradeSemester,
+            questionType: context?.questionType ?? null,
+            knowledgePoints: context?.knowledgePoints ?? [],
+        });
+        logger.info({
+            provider: this.providerName,
+            questionLength: questionText.length,
+            subject: subject || 'auto',
+            hasImage: !!imageBase64,
+        }, 'Solutions Request');
+
+        try {
+            const text = await this.run({ task: 'reanswer', system: prompt.system, user: prompt.user, image: imageBase64 ? { base64: imageBase64 } : undefined });
+            logger.debug({ rawResponse: text }, 'AI raw response');
+            const methods = text.trim();
+            if (!methods) throw new Error('AI_EMPTY_SOLUTIONS');
+            return { methods };
+        } catch (error) {
+            logger.error({ error, stack: error instanceof Error ? error.stack : undefined }, 'Error during solutions generation');
+            this.handleError(error);
+            throw error;
+        }
+    }
+
+    async analyzeForGeogebra(questionText: string, answerText: string, analysis: string, previousErrors?: string): Promise<GeogebraAnalysisResult> {        const prompt = generateGeogebraRequest(questionText, answerText, analysis, previousErrors);
         logger.info({ provider: this.providerName, questionLength: questionText.length }, 'GeoGebra Analysis Request');
 
         try {

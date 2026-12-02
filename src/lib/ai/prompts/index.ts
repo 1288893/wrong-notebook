@@ -7,6 +7,7 @@ export * from './shared';
 export * from './analyze';
 export * from './similar';
 export * from './reanswer';
+export * from './solutions';
 export * from './figure';
 export * from './geogebra';
 export * from './latex-fix';

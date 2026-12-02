@@ -135,6 +135,13 @@ export const en = {
             dueCount: "Due today",
             targetNotebook: "Adding to: {name}",
         },
+        solutionMethods: {
+            button: "Generate 3 solution methods",
+            running: "Generating solution methods…",
+            title: "Three solution methods",
+            back: "Back to original analysis",
+            failed: "Failed to generate. Please try again.",
+        },
         review: {
             title: "Today's Review",
             desc: "Questions due today, scheduled at 1, 2, 4, 7, 15 and 30 days. A correct answer moves a question to the next interval; a wrong answer starts over.",

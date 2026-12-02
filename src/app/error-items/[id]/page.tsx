@@ -23,6 +23,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageLoading } from "@/components/ui/page-loading";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useDeleteVisibility } from "@/contexts/DeleteVisibilityContext";
+import { SolutionMethods } from "@/components/solution-methods";
 import { useQuestionNo } from "@/contexts/QuestionNumberingContext";
 import { apiClient } from "@/lib/api-client";
 import { confirmDialog, toast } from "@/lib/feedback";
@@ -198,14 +199,16 @@ export default function ErrorDetailPage() {
                 </div>
 
                 <div className="grid gap-6 lg:grid-cols-2">
-                    <MarkdownFieldCard
-                        title={t.detail.analysis}
-                        value={item.analysis}
-                        onSave={(analysis) => saveFields({ analysis })}
-                        logLabel="analysis"
-                        rows={12}
-                        placeholder="Enter analysis..."
-                    />
+                    <SolutionMethods source="error-item" id={item.id}>
+                        <MarkdownFieldCard
+                            title={t.detail.analysis}
+                            value={item.analysis}
+                            onSave={(analysis) => saveFields({ analysis })}
+                            logLabel="analysis"
+                            rows={12}
+                            placeholder="Enter analysis..."
+                        />
+                    </SolutionMethods>
                     <MarkdownFieldCard
                         title={t.detail?.mistakeAnalysis || "Mistake Analysis"}
                         value={item.mistakeAnalysis}

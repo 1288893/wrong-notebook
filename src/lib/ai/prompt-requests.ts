@@ -6,7 +6,7 @@ import {
     generateGeogebraPrompt, generateMasteryPrompt, generateGradingPrompt,
     generateTagSuggestPrompt, generateFigurePrompt, generateFigureFixPrompt, generateFigureReviewPrompt, generateSvgAnimationPrompt,
     generateSvgNarrationPrompt, generateLatexFixPrompt, generateGradeRecognitionPrompt, generateQuestionSplitPrompt,
-    generateTextFixPrompt,
+    generateTextFixPrompt, generateSolutionsPrompt,
     SVG_ANIMATION_REQUEST, SVG_NARRATION_REQUEST,
 } from './prompts';
 import type { FigureCanvas, PromptOptions, PromptRequest, LatexFixField } from './prompts';
@@ -94,6 +94,32 @@ export function generateReanswerRequest(language: 'zh' | 'en', questionText: str
 
 export function generateGradeRecognitionRequest(questionText: string): PromptRequest {
     return createPromptRequest(generateGradeRecognitionPrompt(ref('questionText')), { questionText });
+}
+
+/** 「生成 3 种解题方法」：题目相关材料全部放在 data，系统规则里不出现用户内容 */
+export interface SolutionDetails {
+    subject?: string | null;
+    gradeSemester?: string | null;
+    questionType?: string | null;
+    knowledgePoints?: readonly string[];
+    answerText?: string | null;
+    analysis?: string | null;
+}
+
+export function generateSolutionsRequest(language: 'zh' | 'en', questionText: string, details: SolutionDetails = {}): PromptRequest {
+    return createPromptRequest(
+        generateSolutionsPrompt(language),
+        {
+            questionText,
+            subject: safeSubject(details.subject) || null,
+            gradeSemester: safeGrade(details.gradeSemester),
+            questionType: details.questionType || null,
+            knowledgePoints: [...(details.knowledgePoints ?? [])],
+            ...(details.answerText ? { answerText: details.answerText } : {}),
+            ...(details.analysis ? { referenceAnalysis: details.analysis } : {}),
+        },
+        '请按系统规则处理 data 中的题目，只输出 Markdown。',
+    );
 }
 
 export function generateGradingRequest(input: AnswerGradingInput): PromptRequest {

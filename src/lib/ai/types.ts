@@ -32,6 +32,11 @@ export interface ReanswerContext {
     knowledgePoints?: readonly string[];
 }
 
+/** 「生成 3 种解题方法」的结果：一段 Markdown，含三个固定标签的小节 */
+export interface SolutionsResult {
+    methods: string;
+}
+
 export type { FigureResult } from './schema';
 export type { LatexFixInput, LatexFixResult } from './latex-fix';
 export type { TextFixInput, TextFixResult } from './text-fix';
@@ -119,6 +124,8 @@ export interface AIService {
     /** 根据题目图片单独重绘配图 */
     generateFigureSvg(imageBase64: string, mimeType: string, questionText?: string | null): Promise<FigureResult>;
     reanswerQuestion(questionText: string, language?: 'zh' | 'en', subject?: string | null, imageBase64?: string, gradeSemester?: string | null, candidateTags?: CandidateTags, context?: ReanswerContext): Promise<ReanswerQuestionResult>;
+    /** 针对同一道题生成 3 种思路本质不同的解题方法（只输出内容，不写库） */
+    solveWithThreeMethods(questionText: string, language?: 'zh' | 'en', subject?: string | null, imageBase64?: string, gradeSemester?: string | null, context?: ReanswerContext): Promise<SolutionsResult>;
     analyzeForGeogebra(questionText: string, answerText: string, analysis: string, previousErrors?: string): Promise<GeogebraAnalysisResult>;
     /** 只修复各字段中的 LaTeX 语法，返回 AI 修复后的字段内容 */
     fixLatex(input: LatexFixInput): Promise<LatexFixResult>;
