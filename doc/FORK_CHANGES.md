@@ -16,6 +16,8 @@
 - 会话保存在本机 IndexedDB（库 `wrong-notebook-tutor`，按错题区分），不写库、不迁移；防抖写入，关闭抽屉时补存一次
 - 朗读跟随统一语音设置：云端走 `/api/tts`，浏览器用 Web Speech API；语音输入用浏览器识别，不支持时隐藏麦克风
 - 语音输入不再静默失败：安全上下文（HTTPS/localhost）校验 + 错误码提示（权限被拒、语音服务不可用、无麦克风、国内网络无法访问浏览器语音服务等）
+- 浏览器语音识别不可用时（国内无法访问 Google 语音服务），自动退回录音上传：`POST /api/asr` 转发 DeepSeek 官方 ASR（`/v1/tools/asr`），录音在前端编码为 16 位 WAV；Key 复用「AI 设置」里 DeepSeek 渠道
+- 「语音讲解」新增 DeepSeek 供应商：`/v1/tools/tts`，音色 stella（女声）/ tide（男声），24kHz PCM，Key 同样复用 DeepSeek 渠道
 - 说明：SSE 通道已就绪，但 AI 服务层目前没有 token 级流式，回答是生成完成后分块下发；接入 provider 流式后路由与前端无需改动
 
 ### 真题库页面调整

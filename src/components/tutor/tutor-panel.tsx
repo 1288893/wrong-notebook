@@ -8,6 +8,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { frontendLogger } from "@/lib/frontend-logger";
 import { useSpeechRecognition } from "@/lib/hooks/use-speech-recognition";
 import { useTutorSpeech } from "@/lib/hooks/use-tutor-speech";
+import { useAudioRecorder } from "@/lib/hooks/use-audio-recorder";
+import { audioBlobToWav } from "@/lib/audio/wav-encode";
 import { loadTutorSession, saveTutorSession } from "@/lib/tutor/session-store";
 import type { TutorMessage, TutorMode } from "@/lib/tutor/session-store";
 
@@ -46,6 +48,8 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
     const [input, setInput] = useState('');
     const [streaming, setStreaming] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [transcribing, setTranscribing] = useState(false);
+    const [asrError, setAsrError] = useState<string | null>(null);
     const listRef = useRef<HTMLDivElement>(null);
     /** 是否已经从 IndexedDB 读取过：避免首次挂载（open=false）把空会话写回去 */
     const loadedRef = useRef(false);
@@ -54,6 +58,42 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
     const speech = useSpeechRecognition(language, (text) => {
         setInput((current) => (current ? `${current} ${text}` : text));
     });
+    const recorder = useAudioRecorder();
+    // 浏览器自带识别可用时用它；不可用或报错（例如国内无法访问 Google 语音服务）时退回录音上传
+    const usingBrowserAsr = speech.supported && !speech.error;
+    const micAvailable = usingBrowserAsr || recorder.supported;
+    const micActive = usingBrowserAsr ? speech.listening : recorder.recording;
+
+    const handleMic = async () => {
+        setAsrError(null);
+        if (usingBrowserAsr) {
+            if (speech.listening) speech.stop();
+            else speech.start();
+            return;
+        }
+        if (!recorder.recording) {
+            await recorder.start();
+            return;
+        }
+        const blob = await recorder.stop();
+        if (!blob) return;
+        setTranscribing(true);
+        try {
+            const wav = await audioBlobToWav(blob);
+            const form = new FormData();
+            form.append('file', wav, 'speech.wav');
+            const response = await fetch('/api/asr', { method: 'POST', body: form });
+            const data = await response.json().catch(() => null) as { text?: string; code?: string } | null;
+            if (!response.ok || !data?.text) {
+                throw new Error(data?.code || 'ASR_FAILED');
+            }
+            setInput((current) => (current ? `${current} ${data.text}` : data.text!));
+        } catch (err) {
+            setAsrError(err instanceof Error ? err.message : 'ASR_FAILED');
+        } finally {
+            setTranscribing(false);
+        }
+    };
 
     // 打开时从 IndexedDB 恢复本机会话
     useEffect(() => {
@@ -250,21 +290,22 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                     />
                     <div className="mt-2 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1">
-                            {speech.supported && (
+                            {micAvailable ? (
                                 <Button
                                     type="button"
                                     size="sm"
-                                    variant={speech.listening ? 'default' : 'outline'}
-                                    onClick={() => (speech.listening ? speech.stop() : speech.start())}
-                                    disabled={streaming}
-                                    title={speech.listening ? t.tutor.listening : t.tutor.speakInput}
+                                    variant={micActive ? 'default' : 'outline'}
+                                    onClick={() => void handleMic()}
+                                    disabled={streaming || transcribing}
+                                    title={micActive ? t.tutor.listening : t.tutor.speakInput}
                                 >
-                                    <Mic className="h-4 w-4" />
+                                    {transcribing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
                                 </Button>
-                            )}
-                            {!speech.supported && (
+                            ) : (
                                 <span className="text-xs text-muted-foreground">
-                                    {speech.error === 'insecure' ? t.tutor.micErrors.insecure : t.tutor.micUnsupported}
+                                    {speech.error === 'insecure' || recorder.error === 'insecure'
+                                        ? t.tutor.micErrors.insecure
+                                        : t.tutor.micUnsupported}
                                 </span>
                             )}
                         </div>
@@ -273,8 +314,21 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                             {streaming ? t.tutor.thinking : t.tutor.send}
                         </Button>
                     </div>
-                    {speech.supported && speech.error && speech.error !== 'no-speech' && speech.error !== 'aborted' && (
+                    {micActive && !usingBrowserAsr && (
+                        <p className="mt-1 text-xs text-muted-foreground">{t.tutor.recording}</p>
+                    )}
+                    {transcribing && <p className="mt-1 text-xs text-muted-foreground">{t.tutor.transcribing}</p>}
+                    {asrError && (
                         <p className="mt-1 text-xs text-destructive">
+                            {asrError === 'ASR_NOT_CONFIGURED'
+                                ? t.tutor.micErrors.asrUnconfigured
+                                : asrError === 'ASR_BUSY'
+                                    ? t.tutor.micErrors.asrBusy
+                                    : t.tutor.micErrors.asrFailed}
+                        </p>
+                    )}
+                    {!asrError && speech.supported && speech.error && speech.error !== 'no-speech' && speech.error !== 'aborted' && (
+                        <p className="mt-1 text-xs text-muted-foreground">
                             {t.tutor.micErrors[speech.error] ?? t.tutor.micErrors.unknown}
                         </p>
                     )}

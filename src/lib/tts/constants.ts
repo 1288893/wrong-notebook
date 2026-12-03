@@ -6,7 +6,7 @@ import { resolveVendorConfig } from "@/lib/ai/vendor-presets";
 import type { VendorConfig } from "@/lib/ai/vendor-presets";
 
 /** browser：浏览器本地语音（Web Speech API）；其余为服务端调用对应渠道的云端语音合成 */
-export const TTS_MODES = ['browser', 'minimax', 'qwen', 'glm', 'stepfun', 'volcengine', 'volcengine-agent', 'openai'] as const;
+export const TTS_MODES = ['browser', 'minimax', 'qwen', 'glm', 'stepfun', 'volcengine', 'volcengine-agent', 'openai', 'deepseek'] as const;
 export type TtsMode = typeof TTS_MODES[number];
 export type CloudTtsProvider = Exclude<TtsMode, 'browser'>;
 
@@ -38,6 +38,7 @@ export const CLOUD_TTS_DEFAULTS: Record<CloudTtsProvider, Required<Pick<CloudTts
     volcengine: { model: 'seed-tts-2.0', voice: 'zh_male_yangguangqingnian_uranus_bigtts' },
     'volcengine-agent': { model: 'seed-tts-2.0', voice: 'zh_male_yangguangqingnian_uranus_bigtts' },
     openai: { model: 'gpt-4o-mini-tts', voice: 'cedar' },
+    deepseek: { model: 'deepseek-tts', voice: 'stella' },
 };
 
 /**
@@ -116,6 +117,12 @@ export const CLOUD_TTS_DOCS: Record<CloudTtsProvider, { apiKey: string; model: s
         voice: 'https://www.volcengine.com/docs/6561/1257544',
         endpoint: 'https://docs.volcengine.com/docs/ark/agent-plan-personal-voice-model?lang=zh',
     },
+    deepseek: {
+        apiKey: 'https://platform.deepseek.com',
+        model: 'https://api-docs.deepseek.com/zh-cn/guides/tts/',
+        voice: 'https://api-docs.deepseek.com/zh-cn/guides/tts/',
+        endpoint: 'https://api-docs.deepseek.com/zh-cn/guides/tts/',
+    },
 };
 
 /** 提供免费试用的云端语音：火山引擎新用户有免费推理额度，可参考文档自行开通（覆盖的模型以控制台「开通管理」为准） */
@@ -158,6 +165,7 @@ export function isCloudTtsProvider(value: unknown): value is CloudTtsProvider {
 export function defaultTtsEndpoint(provider: CloudTtsProvider, vendor: VendorConfig | undefined): string {
     if (provider === 'volcengine') return VOLCENGINE_TTS_ENDPOINT;
     if (provider === 'volcengine-agent') return VOLCENGINE_AGENT_TTS_ENDPOINT;
+    if (provider === 'deepseek') return 'https://api.deepseek.com/v1/tools/tts';
     if (provider === 'openai') return `${(vendor?.baseUrl || DEFAULT_OPENAI_BASE_URL).replace(/\/+$/, '')}/audio/speech`;
     const { baseUrl } = resolveVendorConfig(provider, vendor);
     if (provider === 'minimax') return `${baseUrl.replace(/\/+$/, '')}/t2a_v2`;

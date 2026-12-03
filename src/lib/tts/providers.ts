@@ -243,6 +243,21 @@ async function synthesizeOpenAI(text: string, settings: ResolvedTtsSettings): Pr
     return { sampleRate: SAMPLE_RATE, samples: pcm16ToFloat(audio) };
 }
 
+/**
+ * DeepSeek：/v1/tools/tts，JSON 请求体，format=pcm 时返回 24kHz、16 位、单声道原始 PCM。
+ * 音色 stella（默认，女声）或 tide（男声）；同一 Key 与 AI 设置中的 DeepSeek 渠道共用。
+ */
+async function synthesizeDeepSeek(text: string, settings: ResolvedTtsSettings): Promise<PcmAudio> {
+    const { data, audio } = await postSpeech(settings.endpoint, settings.apiKey, {
+        text,
+        voice_id: settings.voice || 'stella',
+        format: 'pcm',
+        filter_markdown: true,
+    });
+    if (!audio) throw new TtsError('TTS_PROVIDER_ERROR', `DeepSeek: ${errorMessageOf(data, 'no audio')}`);
+    return { sampleRate: SAMPLE_RATE, samples: pcm16ToFloat(audio) };
+}
+
 export async function synthesizeWithProvider(text: string, language: 'zh' | 'en', settings: ResolvedTtsSettings): Promise<PcmAudio> {
     if (!settings.apiKey) {
         throw new TtsError('TTS_NOT_CONFIGURED', `${settings.provider} API key is not configured`);
@@ -261,5 +276,7 @@ export async function synthesizeWithProvider(text: string, language: 'zh' | 'en'
             return synthesizeVolcengine(text, settings);
         case 'openai':
             return synthesizeOpenAI(text, settings);
+        case 'deepseek':
+            return synthesizeDeepSeek(text, settings);
     }
 }
