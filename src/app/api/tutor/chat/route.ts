@@ -1,12 +1,16 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAIService } from "@/lib/ai";
+import { generateTutorRequest } from "@/lib/ai/prompt-requests";
 import { badRequest, notFound } from "@/lib/api-errors";
 import { withUser } from "@/lib/api-handler";
 import type { AuthenticatedContext } from "@/lib/api-handler";
 import { createLogger } from "@/lib/logger";
 import { resolveNotebookScope, SUBJECT_DISPLAY_NAMES } from "@/lib/notebook-scope";
 import { consumeAiQuota } from "@/lib/ai-quota";
+import { getAppConfig } from "@/lib/config";
+import { resolveVendorConfig } from "@/lib/ai/vendor-presets";
+import type { TutorReplyInput } from "@/lib/ai/types";
 
 const logger = createLogger('api:tutor:chat');
 
@@ -28,6 +32,67 @@ const DELTA_CHUNK = 36;
 const DELTA_INTERVAL_MS = 24;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * 优先走 DeepSeek 的 OpenAI 兼容流式接口，实现逐 token 下发。
+ * 未配置 DeepSeek Key 或请求失败时返回 null，由调用方回退到非流式。
+ */
+async function streamFromDeepSeek(input: TutorReplyInput, onDelta: (text: string) => void): Promise<string | null> {
+    const vendor = resolveVendorConfig('deepseek', getAppConfig().deepseek);
+    if (!vendor.apiKey) return null;
+    const prompt = generateTutorRequest(input);
+    const base = (vendor.baseUrl || 'https://api.deepseek.com').replace(/\/+$/, '');
+    try {
+        const response = await fetch(`${base}/chat/completions`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${vendor.apiKey}`,
+            },
+            body: JSON.stringify({
+                model: vendor.model,
+                stream: true,
+                messages: [
+                    { role: 'system', content: prompt.system },
+                    { role: 'user', content: prompt.user },
+                ],
+            }),
+        });
+        if (!response.ok || !response.body) return null;
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let text = '';
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() ?? '';
+            for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed.startsWith('data:')) continue;
+                const payload = trimmed.slice(5).trim();
+                if (!payload || payload === '[DONE]') continue;
+                try {
+                    const json = JSON.parse(payload) as { choices?: { delta?: { content?: string } }[] };
+                    const delta = json.choices?.[0]?.delta?.content;
+                    if (delta) {
+                        text += delta;
+                        onDelta(delta);
+                    }
+                } catch {
+                    // 忽略不是 JSON 的行（心跳等）
+                }
+            }
+        }
+        return text.trim() ? text : null;
+    } catch (error) {
+        logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'DeepSeek streaming failed, fallback to non-streaming');
+        return null;
+    }
+}
 
 /**
  * POST /api/tutor/chat
@@ -81,8 +146,7 @@ async function handlePost(req: Request, { user }: AuthenticatedContext) {
             };
             try {
                 send('status', { stage: 'thinking' });
-                const service = await getAIService({ userId: user.id, kind: 'reanswer' });
-                const reply = await service.tutorReply({
+                const input: TutorReplyInput = {
                     mode: body.mode,
                     language,
                     questionText,
@@ -94,12 +158,18 @@ async function handlePost(req: Request, { user }: AuthenticatedContext) {
                     knowledgePoints: item.tags.map((tag) => tag.name),
                     history: body.history ?? [],
                     message: body.message,
-                });
-                send('status', { stage: 'replying' });
-                for (let index = 0; index < reply.length; index += DELTA_CHUNK) {
-                    if (closed) break;
-                    send('delta', { text: reply.slice(index, index + DELTA_CHUNK) });
-                    await sleep(DELTA_INTERVAL_MS);
+                };
+                // 先尝试逐 token 流式；失败时回退到非流式后分块下发
+                let reply = await streamFromDeepSeek(input, (delta) => send('delta', { text: delta }));
+                if (!reply) {
+                    const service = await getAIService({ userId: user.id, kind: 'reanswer' });
+                    reply = await service.tutorReply(input);
+                    send('status', { stage: 'replying' });
+                    for (let index = 0; index < reply.length; index += DELTA_CHUNK) {
+                        if (closed) break;
+                        send('delta', { text: reply.slice(index, index + DELTA_CHUNK) });
+                        await sleep(DELTA_INTERVAL_MS);
+                    }
                 }
                 send('done', { text: reply });
                 logger.info({ errorItemId: body.errorItemId, mode: body.mode, replyLength: reply.length }, 'Tutor reply sent');
