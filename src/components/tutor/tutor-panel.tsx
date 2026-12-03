@@ -50,6 +50,9 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
     const [error, setError] = useState<string | null>(null);
     const [transcribing, setTranscribing] = useState(false);
     const [asrError, setAsrError] = useState<string | null>(null);
+    /** 按住说话：手指抬起时如果录音还没真正开始，先记下，等开始后立刻结束 */
+    const releasingRef = useRef(false);
+    const startingRef = useRef(false);
     const listRef = useRef<HTMLDivElement>(null);
     /** 是否已经从 IndexedDB 读取过：避免首次挂载（open=false）把空会话写回去 */
     const loadedRef = useRef(false);
@@ -64,17 +67,29 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
     const micAvailable = usingBrowserAsr || recorder.supported;
     const micActive = usingBrowserAsr ? speech.listening : recorder.recording;
 
-    const handleMic = async () => {
+    /** 按住开始录音/识别，松手结束并转文字（微信式按住说话） */
+    const beginMic = async () => {
+        if (streaming || transcribing) return;
         setAsrError(null);
+        releasingRef.current = false;
         if (usingBrowserAsr) {
-            if (speech.listening) speech.stop();
-            else speech.start();
+            speech.start();
             return;
         }
-        if (!recorder.recording) {
-            await recorder.start();
+        startingRef.current = true;
+        const started = await recorder.start();
+        startingRef.current = false;
+        if (started && releasingRef.current) void finishMic();
+    };
+
+    const finishMic = async () => {
+        releasingRef.current = true;
+        if (startingRef.current) return;
+        if (usingBrowserAsr) {
+            speech.stop();
             return;
         }
+        if (!recorder.recording) return;
         const blob = await recorder.stop();
         if (!blob) return;
         setTranscribing(true);
@@ -295,9 +310,20 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                                     type="button"
                                     size="sm"
                                     variant={micActive ? 'default' : 'outline'}
-                                    onClick={() => void handleMic()}
                                     disabled={streaming || transcribing}
-                                    title={micActive ? t.tutor.listening : t.tutor.speakInput}
+                                    title={t.tutor.holdToTalk}
+                                    style={{ touchAction: 'none', userSelect: 'none' }}
+                                    onPointerDown={(event) => {
+                                        event.preventDefault();
+                                        event.currentTarget.setPointerCapture(event.pointerId);
+                                        void beginMic();
+                                    }}
+                                    onPointerUp={(event) => {
+                                        event.preventDefault();
+                                        void finishMic();
+                                    }}
+                                    onPointerCancel={() => void finishMic()}
+                                    onContextMenu={(event) => event.preventDefault()}
                                 >
                                     {transcribing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
                                 </Button>

@@ -34,24 +34,29 @@ export function useTutorSpeech(language: "zh" | "en") {
     const speak = useCallback(async (text: string) => {
         const plain = stripMarkdownForSpeech(text).slice(0, 4000);
         if (!plain) return;
+
+        // 关键：iOS Safari 只有在点击的同步阶段才允许播放。
+        // 解锁必须放在第一个 await 之前，否则网络请求回来后再 play() 会被静默拒绝。
         stop();
+        unlockSpeechAudio();
+        unlockSpeech();
 
         const mode = await getSpeechMode();
         if (mode === "cloud") {
-            unlockSpeechAudio();
             const url = await requestSpeech(plain, language);
             const audio = getSpeechAudio();
             if (!audio) return;
+            // 挂到页面上，部分浏览器对游离的 audio 元素限制更严
+            if (!audio.isConnected) document.body.appendChild(audio);
             audio.src = url;
             await audio.play().catch(() => {
-                // 浏览器拦截自动播放时，下次点击再试
+                // 浏览器仍然拦截时，下次点击会再次解锁并重试
             });
             return;
         }
 
         const synth = getSynth();
         if (!synth) return;
-        unlockSpeech();
         const utterance = new SpeechSynthesisUtterance(plain);
         utterance.lang = language === "en" ? "en-US" : "zh-CN";
         const voice = findVoice(synth.getVoices(), language);

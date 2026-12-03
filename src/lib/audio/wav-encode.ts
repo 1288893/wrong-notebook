@@ -32,15 +32,25 @@ export function encodeWavMono(samples: Float32Array, sampleRate: number): Blob {
     return new Blob([buffer], { type: "audio/wav" });
 }
 
+/**
+ * 复用同一个 AudioContext：iOS Safari 对同时存在的 AudioContext 数量有限制，
+ * 每次解码都新建会在第二次之后失败。
+ */
+let sharedContext: AudioContext | null = null;
+
+function getAudioContext(): AudioContext {
+    sharedContext ??= new AudioContext();
+    return sharedContext;
+}
+
 /** 把录音得到的压缩音频解码成单声道 WAV，便于上传给 ASR */
 export async function audioBlobToWav(blob: Blob): Promise<Blob> {
-    const context = new AudioContext();
-    try {
-        const audio = await context.decodeAudioData(await blob.arrayBuffer());
-        return encodeWavMono(audio.getChannelData(0), audio.sampleRate);
-    } finally {
-        await context.close().catch(() => {
-            // 关闭失败不影响结果
+    const context = getAudioContext();
+    if (context.state === "suspended") {
+        await context.resume().catch(() => {
+            // 恢复失败时 decodeAudioData 仍可能可用
         });
     }
+    const audio = await context.decodeAudioData(await blob.arrayBuffer());
+    return encodeWavMono(audio.getChannelData(0), audio.sampleRate);
 }
