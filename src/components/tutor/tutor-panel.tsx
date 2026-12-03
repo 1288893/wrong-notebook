@@ -8,20 +8,14 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { frontendLogger } from "@/lib/frontend-logger";
 import { useSpeechRecognition } from "@/lib/hooks/use-speech-recognition";
 import { useTutorSpeech } from "@/lib/hooks/use-tutor-speech";
-
-type TutorMode = 'full' | 'hint';
-interface TutorMessage {
-    role: 'user' | 'assistant';
-    content: string;
-}
+import { loadTutorSession, saveTutorSession } from "@/lib/tutor/session-store";
+import type { TutorMessage, TutorMode } from "@/lib/tutor/session-store";
 
 interface TutorPanelProps {
     errorItemId: string;
     open: boolean;
     onClose: () => void;
 }
-
-const STORAGE_PREFIX = 'tutor-session:';
 
 function parseSseBlocks(buffer: string): { rest: string; events: { event: string; data: string }[] } {
     const blocks = buffer.split('\n\n');
@@ -53,36 +47,54 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
     const [streaming, setStreaming] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const listRef = useRef<HTMLDivElement>(null);
-    const storageKey = `${STORAGE_PREFIX}${errorItemId}`;
+    /** 是否已经从 IndexedDB 读取过：避免首次挂载（open=false）把空会话写回去 */
+    const loadedRef = useRef(false);
+    const latestRef = useRef<{ mode: TutorMode; messages: TutorMessage[] }>({ mode: 'full', messages: [] });
     const { speak } = useTutorSpeech(language);
     const speech = useSpeechRecognition(language, (text) => {
         setInput((current) => (current ? `${current} ${text}` : text));
     });
 
-    // 打开时恢复本机会话
+    // 打开时从 IndexedDB 恢复本机会话
     useEffect(() => {
         if (!open) return;
-        try {
-            const raw = sessionStorage.getItem(storageKey);
-            const parsed = raw ? JSON.parse(raw) as { messages?: TutorMessage[]; mode?: TutorMode } : null;
-            // eslint-disable-next-line react-hooks/set-state-in-effect -- 打开时恢复本机保存的对话
-            setMessages(Array.isArray(parsed?.messages) ? parsed.messages : []);
-            setMode(parsed?.mode === 'hint' ? 'hint' : 'full');
-        } catch {
-            setMessages([]);
-            setMode('full');
-        }
-    }, [open, storageKey]);
+        loadedRef.current = false;
+        let cancelled = false;
+        void loadTutorSession(errorItemId).then((record) => {
+            if (cancelled) return;
+            loadedRef.current = true;
+            if (record) {
+                setMessages(record.messages);
+                setMode(record.mode);
+            } else {
+                setMessages([]);
+                setMode('full');
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [open, errorItemId]);
 
-    // 对话变化时写回本机
+    // 记录最新内容，供防抖保存与关闭时保存使用
+    useEffect(() => {
+        latestRef.current = { mode, messages };
+    }, [mode, messages]);
+
+    // 对话变化时防抖写入 IndexedDB，避免每个 delta 都写一次
     useEffect(() => {
         if (!open) return;
-        try {
-            sessionStorage.setItem(storageKey, JSON.stringify({ messages, mode }));
-        } catch {
-            // 隐私模式写不进去时只保留在内存里
-        }
-    }, [messages, mode, open, storageKey]);
+        const timer = window.setTimeout(() => {
+            void saveTutorSession(errorItemId, latestRef.current.mode, latestRef.current.messages);
+        }, 500);
+        return () => window.clearTimeout(timer);
+    }, [messages, mode, open, errorItemId]);
+
+    // 关闭抽屉时立即保存一次，避免最后半秒的内容丢失
+    useEffect(() => {
+        if (open || !loadedRef.current) return;
+        void saveTutorSession(errorItemId, latestRef.current.mode, latestRef.current.messages);
+    }, [open, errorItemId]);
 
     // 新消息滚到底部
     useEffect(() => {
@@ -251,7 +263,9 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                                 </Button>
                             )}
                             {!speech.supported && (
-                                <span className="text-xs text-muted-foreground">{t.tutor.micUnsupported}</span>
+                                <span className="text-xs text-muted-foreground">
+                                    {speech.error === 'insecure' ? t.tutor.micErrors.insecure : t.tutor.micUnsupported}
+                                </span>
                             )}
                         </div>
                         <Button type="button" size="sm" onClick={() => void send()} disabled={streaming || !input.trim()}>
@@ -259,6 +273,11 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                             {streaming ? t.tutor.thinking : t.tutor.send}
                         </Button>
                     </div>
+                    {speech.supported && speech.error && speech.error !== 'no-speech' && speech.error !== 'aborted' && (
+                        <p className="mt-1 text-xs text-destructive">
+                            {t.tutor.micErrors[speech.error] ?? t.tutor.micErrors.unknown}
+                        </p>
+                    )}
                 </div>
             </div>
         </div>

@@ -31,16 +31,37 @@ function getRecognitionCtor(): RecognitionCtor | null {
     return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
 }
 
+/** 浏览器只在安全上下文（HTTPS 或 localhost）允许使用麦克风 */
+function isSecureContext(): boolean {
+    if (typeof window === "undefined") return false;
+    if (window.isSecureContext) return true;
+    const host = window.location.hostname;
+    return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+}
+
+export type SpeechRecognitionErrorCode =
+    | "insecure"
+    | "unsupported"
+    | "not-allowed"
+    | "service-not-allowed"
+    | "audio-capture"
+    | "network"
+    | "no-speech"
+    | "aborted"
+    | "start-failed"
+    | "unknown";
+
 /**
  * 浏览器语音输入（Web Speech API）。
  *
- * 只有 Chrome / Edge 支持；不支持的浏览器 supported = false，界面应隐藏麦克风按钮。
- * 识别结果是「最终文本」，通过 onFinal 回调交给调用方追加到输入框。
+ * 只有 Chrome / Edge 支持，且要求 HTTPS 或 localhost；不满足时 supported = false，
+ * 界面应隐藏麦克风按钮，并通过 error 说明原因（支持时也会把识别错误暴露出来，
+ * 不再静默失败）。
  */
 export function useSpeechRecognition(language: "zh" | "en", onFinal: (text: string) => void) {
     const [supported, setSupported] = useState(false);
     const [listening, setListening] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<SpeechRecognitionErrorCode | null>(null);
     const recognitionRef = useRef<RecognitionInstance | null>(null);
     const onFinalRef = useRef(onFinal);
 
@@ -50,9 +71,17 @@ export function useSpeechRecognition(language: "zh" | "en", onFinal: (text: stri
 
     useEffect(() => {
         const Ctor = getRecognitionCtor();
+        const secure = isSecureContext();
         // eslint-disable-next-line react-hooks/set-state-in-effect -- 能力检测依赖挂载后的 window
-        setSupported(!!Ctor);
-        if (!Ctor) return;
+        setSupported(!!Ctor && secure);
+        if (!Ctor) {
+            setError("unsupported");
+            return;
+        }
+        if (!secure) {
+            setError("insecure");
+            return;
+        }
 
         const recognition = new Ctor();
         recognition.lang = language === "en" ? "en-US" : "zh-CN";
@@ -66,7 +95,7 @@ export function useSpeechRecognition(language: "zh" | "en", onFinal: (text: stri
             if (text.trim()) onFinalRef.current(text.trim());
         };
         recognition.onerror = (event) => {
-            setError(event.error ?? "unknown");
+            setError((event.error as SpeechRecognitionErrorCode) ?? "unknown");
             setListening(false);
         };
         recognition.onend = () => setListening(false);
@@ -83,10 +112,15 @@ export function useSpeechRecognition(language: "zh" | "en", onFinal: (text: stri
 
     const start = useCallback(() => {
         setError(null);
+        if (!recognitionRef.current) {
+            setError(isSecureContext() ? "unsupported" : "insecure");
+            return;
+        }
         try {
-            recognitionRef.current?.start();
+            recognitionRef.current.start();
             setListening(true);
         } catch {
+            setError("start-failed");
             setListening(false);
         }
     }, []);

@@ -13,8 +13,9 @@
 
 - 错题详情页新增「讲题模式」抽屉：完整讲解 / 思路引导两种讲法
 - `POST /api/tutor/chat` 以 SSE 返回（status → delta… → done / error），题目按 `errorItemId` 由服务端读取，避免改题后讲错
-- 会话保存在本机 sessionStorage（按错题区分），不写库、不迁移
+- 会话保存在本机 IndexedDB（库 `wrong-notebook-tutor`，按错题区分），不写库、不迁移；防抖写入，关闭抽屉时补存一次
 - 朗读跟随统一语音设置：云端走 `/api/tts`，浏览器用 Web Speech API；语音输入用浏览器识别，不支持时隐藏麦克风
+- 语音输入不再静默失败：安全上下文（HTTPS/localhost）校验 + 错误码提示（权限被拒、语音服务不可用、无麦克风、国内网络无法访问浏览器语音服务等）
 - 说明：SSE 通道已就绪，但 AI 服务层目前没有 token 级流式，回答是生成完成后分块下发；接入 provider 流式后路由与前端无需改动
 
 ### 真题库页面调整
