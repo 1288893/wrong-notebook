@@ -70,6 +70,12 @@ async function render(notebooks: Notebook[]) {
             <SharedBankPicker existingNames={[]} notebooks={notebooks} onImported={vi.fn()} />
         </LanguageProvider>,
     ));
+    // 共享题库默认折叠：先点「显示」展开列表，再等索引加载完成
+    await act(async () => {
+        const toggle = [...container.querySelectorAll('button')].find((item) => item.textContent?.includes('显示'));
+        if (!toggle) throw new Error('未找到显示按钮');
+        toggle.click();
+    });
     await flushUntil(() => container.textContent?.includes('小学数学题库') ?? false);
 }
 

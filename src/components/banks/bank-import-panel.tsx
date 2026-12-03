@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiClient } from "@/lib/api-client";
 import { toast } from "@/lib/feedback";
@@ -11,7 +11,6 @@ import { getApiErrorMessage } from "@/lib/error-message";
 import { frontendLogger } from "@/lib/frontend-logger";
 import { bankErrorCodeFromMessage } from "@/lib/question-bank/errors";
 import { parseBankFile } from "@/lib/question-bank/format";
-import { MAX_BANK_QUESTIONS } from "@/lib/question-bank/types";
 import type { ParsedBankFile } from "@/lib/question-bank/types";
 import type { BankImportResult } from "@/lib/question-bank/types";
 import type { Notebook } from "@/types/api";
@@ -107,14 +106,8 @@ export function BankImportPanel({ notebooks, onImported }: BankImportPanelProps)
 
     return (
         <Card>
-            <CardHeader>
-                <CardTitle>{t.banks.import}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                    {(t.banks.importHint || "Choose a bank package JSON file. Each package holds up to {max} questions.")
-                        .replace("{max}", String(MAX_BANK_QUESTIONS))}
-                </p>
+            {/* 只占一行：选择文件、文件名、命名与导入按钮都排在同一行，出错时才换行提示 */}
+            <CardContent className="flex flex-wrap items-center gap-2 py-3">
                 <input
                     ref={inputRef}
                     type="file"
@@ -125,72 +118,57 @@ export function BankImportPanel({ notebooks, onImported }: BankImportPanelProps)
                         if (file) void handleFile(file);
                     }}
                 />
-                <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" variant="outline" onClick={() => inputRef.current?.click()} disabled={busy}>
-                        <Upload className="mr-2 h-4 w-4" />
-                        {t.banks.chooseFile}
-                    </Button>
-                    {fileName && (
-                        <span className="text-sm text-muted-foreground">
-                            {(t.banks.fileSelected || "Selected {name}").replace("{name}", fileName)}
-                            {parsed ? ` · ${parsed.questions.length} ${t.banks.questions}` : ""}
-                        </span>
-                    )}
-                </div>
-
-                {parsed && (
-                    <div className="grid gap-3 md:grid-cols-2">
-                        <label className="space-y-1 text-sm">
-                            <span className="font-medium">{t.banks.nameLabel}</span>
-                            <input
-                                value={name}
-                                onChange={(event) => setName(event.target.value)}
-                                placeholder={t.banks.namePlaceholder}
-                                maxLength={200}
-                                className="w-full rounded-md border border-border bg-background px-3 py-2"
-                            />
-                        </label>
-                        <div className="space-y-1 text-sm">
-                            <span className="font-medium">{t.banks.licenseLabel}</span>
-                            <p className="text-muted-foreground">{parsed.meta.license}</p>
-                        </div>
-                        <label className="flex items-center gap-2 text-sm md:col-span-2">
-                            <input
-                                type="checkbox"
-                                checked={addToErrorItems}
-                                onChange={(event) => setAddToErrorItems(event.target.checked)}
-                            />
-                            {t.banks.addToErrorItems}
-                        </label>
-                        {addToErrorItems && (
-                            <label className="space-y-1 text-sm">
-                                <span className="font-medium">{t.banks.targetNotebook}</span>
-                                <select
-                                    value={notebookId}
-                                    onChange={(event) => setNotebookId(event.target.value)}
-                                    className="w-full rounded-md border border-border bg-background px-3 py-2"
-                                >
-                                    {notebooks.map((notebook) => (
-                                        <option key={notebook.id} value={notebook.id}>{notebook.name}</option>
-                                    ))}
-                                </select>
-                            </label>
-                        )}
-                    </div>
+                <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()} disabled={busy}>
+                    <Upload className="mr-2 h-4 w-4" />
+                    {t.banks.chooseFile}
+                </Button>
+                {fileName && (
+                    <span className="max-w-[12rem] truncate text-sm text-muted-foreground" title={fileName}>
+                        {fileName}
+                        {parsed ? ` · ${parsed.questions.length} ${t.banks.questions}` : ""}
+                    </span>
                 )}
-
-                {error && <p className="text-sm text-destructive">{error}</p>}
-
-                <Button type="button" onClick={handleImport} disabled={!parsed || busy}>
+                {parsed && (
+                    <input
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        placeholder={t.banks.namePlaceholder}
+                        maxLength={200}
+                        className="min-w-[8rem] flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    />
+                )}
+                {parsed && (
+                    <label className="flex items-center gap-1 text-sm">
+                        <input
+                            type="checkbox"
+                            checked={addToErrorItems}
+                            onChange={(event) => setAddToErrorItems(event.target.checked)}
+                        />
+                        {t.banks.addToErrorItems}
+                    </label>
+                )}
+                {parsed && addToErrorItems && (
+                    <select
+                        value={notebookId}
+                        onChange={(event) => setNotebookId(event.target.value)}
+                        className="rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    >
+                        {notebooks.map((notebook) => (
+                            <option key={notebook.id} value={notebook.id}>{notebook.name}</option>
+                        ))}
+                    </select>
+                )}
+                <Button type="button" size="sm" onClick={handleImport} disabled={!parsed || busy}>
                     {busy ? (
                         <>
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                             {(t.banks.importing || "Importing {count} questions…").replace("{count}", String(parsed?.questions.length ?? 0))}
                         </>
                     ) : (
-                        (t.banks.import || "Import Bank") + (parsed ? ` · ${parsed.questions.length}` : "")
+                        t.banks.import || "Import Bank"
                     )}
                 </Button>
+                {error && <p className="w-full text-sm text-destructive">{error}</p>}
             </CardContent>
         </Card>
     );

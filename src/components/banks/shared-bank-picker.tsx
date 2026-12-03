@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Download, Loader2, RefreshCw } from "lucide-react";
+import { Check, Download, Eye, EyeOff, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -36,11 +36,13 @@ export function SharedBankPicker({ existingNames, notebooks, onImported }: Share
     const { t } = useLanguage();
     const importedNames = new Set(existingNames.map((name) => name.trim()));
     const [packages, setPackages] = useState<BankIndexPackage[]>([]);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
     const [failed, setFailed] = useState(false);
     const [importingId, setImportingId] = useState<string | null>(null);
     const [addToErrorItems, setAddToErrorItems] = useState(false);
     const [notebookId, setNotebookId] = useState(notebooks[0]?.id ?? "");
+    // 默认折叠：共享题库列表占页面较多，点「显示」才展开并加载索引
+    const [open, setOpen] = useState(false);
 
     // 错题本异步加载：首个错题本到达后补齐默认目标，避免勾选后仍提示未选择
     useEffect(() => {
@@ -66,9 +68,11 @@ export function SharedBankPicker({ existingNames, notebooks, onImported }: Share
     }, []);
 
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- 数据请求：进入页面时读取共享题库索引
+        // 折叠状态不请求索引，避免打开页面就联网拉列表
+        if (!open) return;
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- 数据请求：展开后读取共享题库索引
         void loadIndex();
-    }, [loadIndex]);
+    }, [open, loadIndex]);
 
     const handleImport = async (item: BankIndexPackage) => {
         if (addToErrorItems && !notebookId) {
@@ -115,11 +119,18 @@ export function SharedBankPicker({ existingNames, notebooks, onImported }: Share
         <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0">
                 <CardTitle>{t.banks.sharedTitle}</CardTitle>
-                <Button type="button" variant="ghost" size="sm" onClick={loadIndex} disabled={loading}>
-                    <RefreshCw className={loading ? "mr-2 h-4 w-4 animate-spin" : "mr-2 h-4 w-4"} />
-                    {t.banks.sharedRefresh}
-                </Button>
+                <div className="flex items-center gap-1">
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setOpen((value) => !value)}>
+                        {open ? <EyeOff className="mr-2 h-4 w-4" /> : <Eye className="mr-2 h-4 w-4" />}
+                        {open ? (t.banks.sharedHide || "隐藏") : (t.banks.sharedShow || "显示")}
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={loadIndex} disabled={!open || loading}>
+                        <RefreshCw className={loading ? "mr-2 h-4 w-4 animate-spin" : "mr-2 h-4 w-4"} />
+                        {t.banks.sharedRefresh}
+                    </Button>
+                </div>
             </CardHeader>
+            {open && (
             <CardContent className="space-y-4">
                 <p className="text-sm text-muted-foreground">{t.banks.sharedHint}</p>
                 <div className="space-y-2 text-sm">
@@ -202,6 +213,7 @@ export function SharedBankPicker({ existingNames, notebooks, onImported }: Share
                     </div>
                 )}
             </CardContent>
+            )}
         </Card>
     );
 }

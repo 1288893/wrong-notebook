@@ -23,46 +23,67 @@ interface BankDetailProps {
     canManage: boolean;
 }
 
-const PAGE_SIZE = 20;
+/** 每页题目数 */
+const PAGE_SIZE = 10;
+/** 页码区最多显示多少个具体页码 */
+const MAX_PAGE_BUTTONS = 10;
+
+interface AppliedFilters {
+    q: string;
+    tag: string;
+    grade: string;
+}
+
+const EMPTY_FILTERS: AppliedFilters = { q: "", tag: "", grade: "" };
 
 /** 真题库详情：重命名、删除、按年级/知识点检索题目，单题加入错题或删除 */
 export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage }: BankDetailProps) {
     const { t } = useLanguage();
     const [detail, setDetail] = useState<QuestionBankDetail | null>(null);
     const [loading, setLoading] = useState(true);
-    const [loadingMore, setLoadingMore] = useState(false);
-    const [q, setQ] = useState("");
-    const [tag, setTag] = useState("");
-    const [grade, setGrade] = useState("");
+    // 输入框里的值（草稿），只有点搜索或回车才生效
+    const [qDraft, setQDraft] = useState("");
+    const [tagDraft, setTagDraft] = useState("");
+    const [gradeDraft, setGradeDraft] = useState("");
+    // 已生效的筛选条件与页码
+    const [filters, setFilters] = useState<AppliedFilters>(EMPTY_FILTERS);
+    const [page, setPage] = useState(1);
     const [renaming, setRenaming] = useState(false);
     const [name, setName] = useState("");
 
-    const fetchPage = useCallback(async (page: number, append = false) => {
-        if (page === 1) setLoading(true);
-        else setLoadingMore(true);
+    const fetchPage = useCallback(async (targetPage: number, applied: AppliedFilters) => {
+        setLoading(true);
         try {
-            const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
-            if (q.trim()) params.set("q", q.trim());
-            if (tag.trim()) params.set("tag", tag.trim());
-            if (grade) params.set("grade", grade);
+            const params = new URLSearchParams({ page: String(targetPage), pageSize: String(PAGE_SIZE) });
+            if (applied.q) params.set("q", applied.q);
+            if (applied.tag) params.set("tag", applied.tag);
+            if (applied.grade) params.set("grade", applied.grade);
             const data = await apiClient.get<QuestionBankDetail>(`/api/question-banks/${bankId}?${params.toString()}`);
-            setDetail((current) => append && current
-                ? { ...data, questions: [...current.questions, ...data.questions] }
-                : data);
+            setDetail(data);
             setName(data.name);
         } catch (err) {
             frontendLogger.error('[Banks]', 'Failed to load bank detail', { error: err });
             toast.error(getApiErrorMessage(err) || t.banks.sharedFailed);
         } finally {
             setLoading(false);
-            setLoadingMore(false);
         }
-    }, [bankId, q, tag, grade, t.banks.sharedFailed]);
+    }, [bankId, t.banks.sharedFailed]);
 
+    // 只在题库、已生效的筛选或页码变化时请求；输入过程不会触发
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- 数据请求：选中题库后读取第一页
-        void fetchPage(1);
-    }, [bankId, fetchPage]);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- 数据请求：筛选或页码变化时读取对应页
+        void fetchPage(page, filters);
+    }, [fetchPage, page, filters]);
+
+    // 切换题库时重置搜索条件与页码
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- 切换题库后回到第一页与空筛选
+        setFilters(EMPTY_FILTERS);
+        setQDraft("");
+        setTagDraft("");
+        setGradeDraft("");
+        setPage(1);
+    }, [bankId]);
 
     const grades = (() => {
         try {
@@ -74,7 +95,8 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
     })();
 
     const handleSearch = () => {
-        void fetchPage(1);
+        setFilters({ q: qDraft.trim(), tag: tagDraft.trim(), grade: gradeDraft });
+        setPage(1);
     };
 
     const handleRename = async () => {
@@ -83,7 +105,7 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
             await apiClient.patch(`/api/question-banks/${bankId}`, { name: name.trim() });
             setRenaming(false);
             toast.success(t.banks.renameDialog.rename);
-            await fetchPage(1);
+            await fetchPage(page, filters);
             onChanged();
         } catch (err) {
             toast.error(getApiErrorMessage(err) || t.banks.renameDialog.renaming);
@@ -109,6 +131,10 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
         );
     }
     if (!detail) return null;
+
+    const totalPages = Math.max(1, Math.ceil(detail.total / PAGE_SIZE));
+    const currentPage = Math.min(page, totalPages);
+    const pageNumbers = Array.from({ length: Math.min(MAX_PAGE_BUTTONS, totalPages) }, (_, index) => index + 1);
 
     return (
         <Card>
@@ -154,8 +180,8 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
                     <label className="min-w-0 flex-1 space-y-1 text-sm">
                         <span className="font-medium">{t.banks.searchPlaceholder}</span>
                         <input
-                            value={q}
-                            onChange={(event) => setQ(event.target.value)}
+                            value={qDraft}
+                            onChange={(event) => setQDraft(event.target.value)}
                             onKeyDown={(event) => { if (event.key === "Enter") handleSearch(); }}
                             placeholder={t.banks.searchPlaceholder}
                             className="w-full rounded-md border border-border bg-background px-3 py-2"
@@ -164,8 +190,8 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
                     <label className="space-y-1 text-sm">
                         <span className="font-medium">{t.banks.tagPlaceholder}</span>
                         <input
-                            value={tag}
-                            onChange={(event) => setTag(event.target.value)}
+                            value={tagDraft}
+                            onChange={(event) => setTagDraft(event.target.value)}
                             onKeyDown={(event) => { if (event.key === "Enter") handleSearch(); }}
                             placeholder={t.banks.tagPlaceholder}
                             className="rounded-md border border-border bg-background px-3 py-2"
@@ -174,8 +200,8 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
                     <label className="space-y-1 text-sm">
                         <span className="font-medium">{t.banks.gradeLabel}</span>
                         <select
-                            value={grade}
-                            onChange={(event) => setGrade(event.target.value)}
+                            value={gradeDraft}
+                            onChange={(event) => setGradeDraft(event.target.value)}
                             className="rounded-md border border-border bg-background px-3 py-2"
                         >
                             <option value="">{t.banks.allGrades}</option>
@@ -186,7 +212,7 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
                     </label>
                     <Button type="button" size="sm" onClick={handleSearch} disabled={loading}>
                         <Search className="mr-1 h-4 w-4" />
-                        {t.banks.searchPlaceholder}
+                        {t.banks.searchButton || "搜索"}
                     </Button>
                 </div>
 
@@ -201,17 +227,48 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
                                 question={question}
                                 canManage={canManage}
                                 notebooks={notebooks}
-                                onChanged={() => { void fetchPage(1); onChanged(); }}
+                                onChanged={() => { void fetchPage(currentPage, filters); onChanged(); }}
                             />
                         ))}
                     </div>
                 )}
 
-                {detail.questions.length < detail.total && (
-                    <Button type="button" variant="outline" onClick={() => { void fetchPage(detail.page + 1, true); }} disabled={loadingMore}>
-                        {loadingMore ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
-                        {t.banks.loadMore}
-                    </Button>
+                {totalPages > 1 && (
+                    <div className="flex flex-wrap items-center justify-center gap-1 pt-2">
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setPage(Math.max(1, currentPage - 1))}
+                            disabled={loading || currentPage <= 1}
+                        >
+                            {t.banks.prevPage || "上一页"}
+                        </Button>
+                        {pageNumbers.map((pageNumber) => (
+                            <Button
+                                key={pageNumber}
+                                type="button"
+                                size="sm"
+                                variant={pageNumber === currentPage ? "default" : "outline"}
+                                onClick={() => setPage(pageNumber)}
+                                disabled={loading}
+                            >
+                                {pageNumber}
+                            </Button>
+                        ))}
+                        {totalPages > MAX_PAGE_BUTTONS && (
+                            <span className="px-1 text-sm text-muted-foreground">… {totalPages}</span>
+                        )}
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
+                            disabled={loading || currentPage >= totalPages}
+                        >
+                            {t.banks.nextPage || "下一页"}
+                        </Button>
+                    </div>
                 )}
             </CardContent>
         </Card>
