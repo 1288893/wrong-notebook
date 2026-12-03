@@ -6,11 +6,11 @@ import {
     generateGeogebraPrompt, generateMasteryPrompt, generateGradingPrompt,
     generateTagSuggestPrompt, generateFigurePrompt, generateFigureFixPrompt, generateFigureReviewPrompt, generateSvgAnimationPrompt,
     generateSvgNarrationPrompt, generateLatexFixPrompt, generateGradeRecognitionPrompt, generateQuestionSplitPrompt,
-    generateTextFixPrompt, generateSolutionsPrompt,
+    generateTextFixPrompt, generateSolutionsPrompt, generateTutorPrompt,
     SVG_ANIMATION_REQUEST, SVG_NARRATION_REQUEST,
 } from './prompts';
 import type { FigureCanvas, PromptOptions, PromptRequest, LatexFixField } from './prompts';
-import type { AnswerGradingInput, GradeLevel, MasteryEvaluationInput, TagSuggestionInput } from './types';
+import type { AnswerGradingInput, GradeLevel, MasteryEvaluationInput, TagSuggestionInput, TutorReplyInput } from './types';
 import type { LatexFixInput } from './latex-fix';
 import type { QuestionSplitInput } from './question-split';
 import { splitImagePages } from './question-split';
@@ -97,8 +97,7 @@ export function generateGradeRecognitionRequest(questionText: string): PromptReq
 }
 
 /** 「生成 3 种解题方法」：题目相关材料全部放在 data，系统规则里不出现用户内容 */
-export interface SolutionDetails {
-    subject?: string | null;
+export interface SolutionDetails {    subject?: string | null;
     gradeSemester?: string | null;
     questionType?: string | null;
     knowledgePoints?: readonly string[];
@@ -225,5 +224,25 @@ export function generateTextFixRequest(input: TextFixInput): PromptRequest {
         generateTextFixPrompt(input.map(({ text }) => text).join('\n')),
         { questions: input.map(({ id, text }) => ({ id, text })) },
         '请按系统规则逐题整理 data.questions 中的题目文字，只输出 JSON。',
+    );
+}
+
+/** 讲题模式的一轮请求：题目、历史与这句话都放在 data 里 */
+export function generateTutorRequest(input: TutorReplyInput): PromptRequest {
+    return createPromptRequest(
+        generateTutorPrompt(input.language),
+        {
+            mode: input.mode,
+            questionText: input.questionText,
+            ...(input.answerText ? { referenceAnswer: input.answerText } : {}),
+            ...(input.analysis ? { referenceAnalysis: input.analysis } : {}),
+            subject: safeSubject(input.subject) || null,
+            gradeSemester: safeGrade(input.gradeSemester),
+            questionType: input.questionType || null,
+            knowledgePoints: [...(input.knowledgePoints ?? [])],
+            history: (input.history ?? []).map(({ role, content }) => ({ role, content })),
+            message: input.message,
+        },
+        '请按系统规则回答学生这一轮的话，只输出回答正文。',
     );
 }

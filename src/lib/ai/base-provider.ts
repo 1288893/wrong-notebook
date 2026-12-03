@@ -1,10 +1,10 @@
 import "server-only";
 
-import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult } from "./types";
+import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult, TutorReplyInput } from "./types";
 import type { LatexFixInput, LatexFixResult } from './latex-fix';
 import type { QuestionSplitInput, QuestionSplitResult } from './question-split';
 import type { TextFixInput, TextFixResult } from './text-fix';
-import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest } from './prompt-requests';
+import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest, generateTutorRequest } from './prompt-requests';
 import { parseNarration, sanitizeSvgAnimation } from '../svg-animation';
 import type { NarrationSegment } from '../svg-animation';
 import { parseLatexFix } from './latex-fix';
@@ -310,6 +310,31 @@ export abstract class BaseAIProvider implements AIService {
             return { methods };
         } catch (error) {
             logger.error({ error, stack: error instanceof Error ? error.stack : undefined }, 'Error during solutions generation');
+            this.handleError(error);
+            throw error;
+        }
+    }
+
+    /**
+     * 讲题模式的一轮回答：带题目上下文与历史对话，返回纯文本（Markdown）。
+     * 复用 reanswer 通道的任务路由与配额。
+     */
+    async tutorReply(input: TutorReplyInput): Promise<string> {
+        const prompt = generateTutorRequest(input);
+        logger.info({
+            provider: this.providerName,
+            mode: input.mode,
+            questionLength: input.questionText.length,
+            history: input.history?.length ?? 0,
+        }, 'Tutor Request');
+
+        try {
+            const text = await this.run({ task: 'reanswer', system: prompt.system, user: prompt.user });
+            const reply = text.trim();
+            if (!reply) throw new Error('AI_EMPTY_TUTOR_REPLY');
+            return reply;
+        } catch (error) {
+            logger.error({ error, stack: error instanceof Error ? error.stack : undefined }, 'Error during tutor reply');
             this.handleError(error);
             throw error;
         }

@@ -16,6 +16,8 @@ import { FixLatexButton } from "@/components/fix-latex-button";
 import { MasteryPanel } from "@/components/mastery-panel";
 import { MasteryStatusBadge } from "@/components/mastery-status-badge";
 import { RegenerateAnswerButton } from "@/components/regenerate-answer-button";
+import { TutorPanel } from "@/components/tutor/tutor-panel";
+import { MessageCircle } from "lucide-react";
 import { ShortIdBadge } from "@/components/short-id-badge";
 import { SvgAnimationExplainer } from "@/components/svg-animation-explainer";
 import { Button } from "@/components/ui/button";
@@ -45,6 +47,7 @@ export default function ErrorDetailPage() {
     // 放大查看的图片地址，为空时不显示查看器
     const [viewerImageUrl, setViewerImageUrl] = useState<string | null>(null);
     const [showReferenceImage, setShowReferenceImage] = useState(false);
+    const [tutorOpen, setTutorOpen] = useState(false);
     const [educationStage, setEducationStage] = useState<string | undefined>(undefined);
     // GeoGebra 动态演示默认关闭，用户在设置中开启后才显示
     const [geogebraEnabled, setGeogebraEnabled] = useState(false);
@@ -187,7 +190,15 @@ export default function ErrorDetailPage() {
                         cardClassName="border-primary/20"
                         titleClassName="text-primary"
                         contentClassName="font-semibold"
-                        headerActions={<RegenerateAnswerButton errorItemId={item.id} onDone={(updated) => updateItem({ answerText: updated.answerText ?? "", analysis: updated.analysis ?? "" })} onReload={reload} />}
+                        headerActions={
+                            <div className="flex items-center gap-1">
+                                <Button type="button" size="sm" variant="ghost" onClick={() => setTutorOpen(true)}>
+                                    <MessageCircle className="mr-1 h-4 w-4" />
+                                    {t.tutor.title}
+                                </Button>
+                                <RegenerateAnswerButton errorItemId={item.id} onDone={(updated) => updateItem({ answerText: updated.answerText ?? "", analysis: updated.analysis ?? "" })} onReload={reload} />
+                            </div>
+                        }
                     >
                         {item.referenceImageUrl && (
                             <div className="pt-3">
@@ -238,6 +249,7 @@ export default function ErrorDetailPage() {
                 </div>
             </div>
 
+            <TutorPanel errorItemId={item.id} open={tutorOpen} onClose={() => setTutorOpen(false)} />
             <ImageViewer src={viewerImageUrl} onClose={() => setViewerImageUrl(null)} />
         </main>
     );

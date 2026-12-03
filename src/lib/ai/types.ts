@@ -37,6 +37,22 @@ export interface SolutionsResult {
     methods: string;
 }
 
+/** 讲题模式的一轮输入：题目上下文 + 历史 + 学生这一轮的话 */
+export interface TutorReplyInput {
+    /** full = 完整讲解；hint = 只给提示不给答案 */
+    mode: 'full' | 'hint';
+    language: 'zh' | 'en';
+    questionText: string;
+    answerText?: string | null;
+    analysis?: string | null;
+    subject?: string | null;
+    gradeSemester?: string | null;
+    questionType?: string | null;
+    knowledgePoints?: readonly string[];
+    history?: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>;
+    message: string;
+}
+
 export type { FigureResult } from './schema';
 export type { LatexFixInput, LatexFixResult } from './latex-fix';
 export type { TextFixInput, TextFixResult } from './text-fix';
@@ -126,6 +142,8 @@ export interface AIService {
     reanswerQuestion(questionText: string, language?: 'zh' | 'en', subject?: string | null, imageBase64?: string, gradeSemester?: string | null, candidateTags?: CandidateTags, context?: ReanswerContext): Promise<ReanswerQuestionResult>;
     /** 针对同一道题生成 3 种思路本质不同的解题方法（只输出内容，不写库） */
     solveWithThreeMethods(questionText: string, language?: 'zh' | 'en', subject?: string | null, imageBase64?: string, gradeSemester?: string | null, context?: ReanswerContext): Promise<SolutionsResult>;
+    /** 讲题模式的一轮回答：带题目上下文与历史对话 */
+    tutorReply(input: TutorReplyInput): Promise<string>;
     analyzeForGeogebra(questionText: string, answerText: string, analysis: string, previousErrors?: string): Promise<GeogebraAnalysisResult>;
     /** 只修复各字段中的 LaTeX 语法，返回 AI 修复后的字段内容 */
     fixLatex(input: LatexFixInput): Promise<LatexFixResult>;

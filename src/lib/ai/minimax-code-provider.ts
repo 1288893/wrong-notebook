@@ -61,6 +61,10 @@ export class MiniMaxCodeProvider implements AIService {
         return this.run((p) => p.solveWithThreeMethods(...args));
     }
 
+    tutorReply(...args: Parameters<AIService['tutorReply']>) {
+        return this.run((p) => p.tutorReply(...args));
+    }
+
     analyzeForGeogebra(...args: Parameters<AIService['analyzeForGeogebra']>) {
         return this.run((p) => p.analyzeForGeogebra(...args));
     }
