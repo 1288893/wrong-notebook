@@ -129,3 +129,15 @@ bash scripts/ci.sh          # 完整 CI（要求 Node.js 22 及以上，含生�
 ## 临时文件
 
 临时脚本、日志、截图等放到 `mktemp -d` 创建的系统临时目录，不要留在仓库根目录或家目录。
+
+## Windows 文本编辑（编码，务必遵守）
+
+- **不要用 PowerShell 的 `Get-Content` / `Set-Content` / `-replace` 改源码**。Windows PowerShell 5.1 默认按 ANSI 读写，仓库文件是 UTF-8（无 BOM），这样改会把中文注释和文案变成乱码，还可能吃掉换行导致语法错误。
+- 改文件一律用编辑器工具（`edit` / `write`），不要为了「方便」用 shell 做字符串替换。
+- 确需用脚本批量处理时，必须显式指定 UTF-8：
+  ```powershell
+  $text = [System.IO.File]::ReadAllText($path, [System.Text.UTF8Encoding]::new($false))
+  [System.IO.File]::WriteAllText($path, $text, [System.Text.UTF8Encoding]::new($false))
+  ```
+- 提交前用 `git diff` 检查是否出现 `锟斤拷`、`?` 等乱码；发现乱码用 `git checkout -- <file>` 还原后重做。
+
