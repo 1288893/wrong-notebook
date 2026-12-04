@@ -16,6 +16,12 @@ export type TutorMode = 'full' | 'hint';
 export interface TutorMessage {
     role: 'user' | 'assistant';
     content: string;
+    /** voice：用户发的语音消息（气泡里可播放）；缺省为文字 */
+    kind?: 'voice';
+    /** 语音时长（毫秒），用于显示 */
+    durationMs?: number;
+    /** 语音转写状态：pending 表示还在识别 */
+    transcription?: 'pending' | 'done' | 'failed';
 }
 
 export interface TutorSessionRecord {

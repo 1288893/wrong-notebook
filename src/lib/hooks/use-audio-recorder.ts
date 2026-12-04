@@ -1,9 +1,13 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { encodeWavMono } from "@/lib/audio/wav-encode";
 
 export type AudioRecorderError = "insecure" | "unsupported" | "not-allowed" | "no-data" | "unknown";
+
+export interface RecordedAudio {
+    blob: Blob;
+    durationMs: number;
+}
 
 function isSecureContext(): boolean {
     if (typeof window === "undefined") return false;
@@ -12,59 +16,86 @@ function isSecureContext(): boolean {
     return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 }
 
+/** 选一个当前浏览器支持的录音格式：iOS 是 audio/mp4，Android/桌面多为 webm/opus */
+function pickMimeType(): string | undefined {
+    if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") return undefined;
+    const candidates = [
+        "audio/mp4",
+        "audio/mp4;codecs=mp4a.40.2",
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/ogg;codecs=opus",
+    ];
+    return candidates.find((type) => MediaRecorder.isTypeSupported(type));
+}
+
 interface ActiveRecording {
-    context: AudioContext;
-    source: MediaStreamAudioSourceNode;
-    processor: ScriptProcessorNode;
+    recorder: MediaRecorder;
     stream: MediaStream;
-    chunks: Float32Array[];
+    chunks: Blob[];
     startedAt: number;
+    mimeType: string;
+    resolveStop: ((result: RecordedAudio | null) => void) | null;
 }
 
 /**
- * 语音输入录音（PCM 直采）。每次录音都新建 AudioContext 与麦克风流，录完立即释放。
- *
- * 同时记录诊断信息（上下文状态、采样率、采集块数、字节数、耗时），
- * 在界面上显示，便于在 iPhone 上定位「第二次录不到」这类只在真机上出现的问题。
+ * 语音输入录音：优先用 MediaRecorder（微信、录音 App 同级的成熟路径，iOS 反复录制稳定），
+ * 不支持时退回 PCM 直采。录完返回原始音频 Blob 与时长，由调用方决定上传或解码。
+ * 诊断信息会显示在界面上，便于真机定位问题。
  */
 export function useAudioRecorder() {
     const [recording, setRecording] = useState(false);
     const [error, setError] = useState<AudioRecorderError | null>(null);
-    const [diagnostics, setDiagnostics] = useState<string>("");
+    const [diagnostics, setDiagnostics] = useState("");
     const activeRef = useRef<ActiveRecording | null>(null);
 
     const supported = typeof window !== "undefined"
-        && typeof AudioContext !== "undefined"
         && !!navigator.mediaDevices?.getUserMedia
+        && (typeof MediaRecorder !== "undefined" || typeof AudioContext !== "undefined")
         && isSecureContext();
 
     const start = useCallback(async () => {
         setError(null);
-        setDiagnostics("starting…");
         if (!supported) {
-            setError(isSecureContext() ? "unsupported" : "insecure");
-            setDiagnostics(isSecureContext() ? "unsupported" : "insecure-context");
+            const reason = !isSecureContext() ? "insecure" : "unsupported";
+            setError(reason);
+            setDiagnostics(`unsupported: secure=${isSecureContext()} mediaRecorder=${typeof MediaRecorder !== "undefined"} audioContext=${typeof AudioContext !== "undefined"} getUserMedia=${!!navigator.mediaDevices?.getUserMedia}`);
             return false;
         }
         try {
-            const context = new AudioContext();
-            const resumeState = context.state;
-            if (context.state === "suspended") await context.resume();
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const track = stream.getAudioTracks()[0];
-            const source = context.createMediaStreamSource(stream);
-            const processor = context.createScriptProcessor(4096, 1, 1);
-            const chunks: Float32Array[] = [];
-            processor.onaudioprocess = (event) => {
-                chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+            const mimeType = pickMimeType();
+            const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+            const active: ActiveRecording = {
+                recorder,
+                stream,
+                chunks: [],
+                startedAt: Date.now(),
+                mimeType: recorder.mimeType || mimeType || "unknown",
+                resolveStop: null,
             };
-            source.connect(processor);
-            processor.connect(context.destination);
-            activeRef.current = { context, source, processor, stream, chunks, startedAt: Date.now() };
+            recorder.ondataavailable = (event) => {
+                if (event.data.size) active.chunks.push(event.data);
+            };
+            recorder.onstop = () => {
+                stream.getTracks().forEach((track) => track.stop());
+                const durationMs = Date.now() - active.startedAt;
+                const size = active.chunks.reduce((sum, chunk) => sum + chunk.size, 0);
+                activeRef.current = null;
+                setRecording(false);
+                if (!size) {
+                    setError("no-data");
+                    setDiagnostics(`stop: 0 bytes in ${(durationMs / 1000).toFixed(1)}s mime=${active.mimeType}`);
+                    active.resolveStop?.(null);
+                    return;
+                }
+                setDiagnostics(`stop ok bytes=${size} ${(durationMs / 1000).toFixed(1)}s mime=${active.mimeType}`);
+                active.resolveStop?.({ blob: new Blob(active.chunks, { type: active.mimeType }), durationMs });
+            };
+            recorder.start();
+            activeRef.current = active;
             setRecording(true);
-            setDiagnostics(
-                `start ok ctx=${context.state}(was ${resumeState}) sr=${context.sampleRate} track=${track?.readyState ?? "none"} mic=${track?.getSettings?.().deviceId ? "id" : "?"}`,
-            );
+            setDiagnostics(`start ok mime=${active.mimeType} track=${stream.getAudioTracks()[0]?.readyState ?? "none"}`);
             return true;
         } catch (err) {
             const name = err instanceof Error ? err.name : "Error";
@@ -75,45 +106,22 @@ export function useAudioRecorder() {
         }
     }, [supported]);
 
-    const stop = useCallback(() => new Promise<Blob | null>((resolve) => {
+    const stop = useCallback(() => new Promise<RecordedAudio | null>((resolve) => {
         const active = activeRef.current;
         if (!active) {
             setRecording(false);
             resolve(null);
             return;
         }
-        activeRef.current = null;
-        setRecording(false);
+        active.resolveStop = resolve;
         try {
-            active.processor.disconnect();
-            active.source.disconnect();
+            active.recorder.stop();
         } catch {
-            // 已断开
-        }
-        active.stream.getTracks().forEach((track) => track.stop());
-        const sampleRate = active.context.sampleRate;
-        const contextState = active.context.state;
-        void active.context.close().catch(() => {
-            // 关闭失败忽略
-        });
-
-        const total = active.chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-        const seconds = ((Date.now() - active.startedAt) / 1000).toFixed(1);
-        if (!total) {
-            setError("no-data");
-            setDiagnostics(`stop: 0 samples in ${seconds}s ctx=${contextState} sr=${sampleRate}`);
+            setError("unknown");
+            activeRef.current = null;
+            setRecording(false);
             resolve(null);
-            return;
         }
-        const samples = new Float32Array(total);
-        let offset = 0;
-        for (const chunk of active.chunks) {
-            samples.set(chunk, offset);
-            offset += chunk.length;
-        }
-        const wav = encodeWavMono(samples, sampleRate);
-        setDiagnostics(`stop ok samples=${total} bytes=${wav.size} ${seconds}s sr=${sampleRate} ctx=${contextState}`);
-        resolve(new Blob([wav], { type: "audio/wav" }));
     }), []);
 
     /** 关闭面板时释放 */
@@ -123,15 +131,11 @@ export function useAudioRecorder() {
         setRecording(false);
         if (!active) return;
         try {
-            active.processor.disconnect();
-            active.source.disconnect();
+            if (active.recorder.state !== "inactive") active.recorder.stop();
         } catch {
-            // 已断开
+            // 已停止
         }
         active.stream.getTracks().forEach((track) => track.stop());
-        void active.context.close().catch(() => {
-            // 忽略
-        });
         setDiagnostics((current) => `${current} | released`);
     }, []);
 
