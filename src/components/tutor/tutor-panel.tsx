@@ -21,8 +21,8 @@ interface TutorPanelProps {
 /** 语音上限：DeepSeek ASR 最长 120 秒、8 MiB；留余量自动收尾 */
 const MAX_RECORD_MS = 115_000;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
-/** 上传与回答流都加超时：请求卡住时不能把按钮永久禁掉 */
-const ASR_TIMEOUT_MS = 60_000;
+/** ASR 上传与等待识别的上限：服务端上游超时 90s，客户端留出余量，避免前端先报超时 */
+const ASR_TIMEOUT_MS = 100_000;
 const STREAM_STALL_MS = 60_000;
 
 let messageSeq = 0;

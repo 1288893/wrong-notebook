@@ -16,7 +16,10 @@ const UPSTREAM_TIMEOUT_MS = 90_000;
 
 /**
  * 把上游状态码映射成前端能区分的原因。
- * 具体原因放在 message（前端优先读它），上游原文放在 details，界面诊断行会一并显示。
+ *
+ * 约定：本接口的所有失败原因都放在响应体的 `message` 字段里（上游原文放在 `details`），
+ * `code` 保持 createErrorResponse 的通用错误码（如 BAD_REQUEST）。
+ * 前端因此必须优先读 `message`；只读 `code` 会把所有失败压成同一句「识别失败」。
  */
 function mapUpstreamStatus(status: number): { code: string; status: number } {
     switch (status) {
