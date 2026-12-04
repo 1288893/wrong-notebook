@@ -20,6 +20,7 @@ import { stripFigureDescriptions } from "@/lib/question/question-similarity";
 import type { FigureAlign } from "@/lib/figure-scale";
 import type { ExamMode, ExamQuestionDetail, PracticeResult } from "@/types/api";
 import { SolutionMethods } from "@/components/solution-methods";
+import { Explainable } from "@/components/explain/explainable";
 
 interface ExamQuestionCardProps {
     paperId: string;
@@ -176,7 +177,9 @@ export function ExamQuestionCard({
                                 {question.answerText && <MarkdownRenderer content={question.answerText} className="font-semibold" />}
                                 {question.analysis && (
                                     <SolutionMethods source="exam" id={question.id} questionText={question.questionText} answerText={question.answerText} analysis={question.analysis}>
-                                        <MarkdownRenderer content={question.analysis} />
+                                        <Explainable context={{ questionText: question.questionText, analysis: question.analysis }}>
+                                            <MarkdownRenderer content={question.analysis} />
+                                        </Explainable>
                                     </SolutionMethods>
                                 )}
                             </div>

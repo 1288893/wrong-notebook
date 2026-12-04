@@ -196,6 +196,13 @@ export const zh = {
             failed: "讲题失败，请稍后重试",
             close: "关闭",
         },
+        explain: {
+            action: "详细讲这一步",
+            title: "这一步详解",
+            loading: "正在讲解…",
+            failed: "讲解失败，请稍后再试",
+            close: "关闭",
+        },
         review: {
             title: "今日复习",
             desc: "按 1、2、4、7、15、30 天的间隔安排复习。做对进入下一轮间隔，做错从头开始。",

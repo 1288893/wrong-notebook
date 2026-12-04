@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
+import { Explainable } from "@/components/explain/explainable";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ApiError, apiClient } from "@/lib/api-client";
 import { getApiErrorMessage } from "@/lib/error-message";
@@ -92,7 +93,9 @@ export function SolutionMethods({ source, id, errorItemId, questionText, answerT
                         <Button variant="ghost" size="sm" onClick={() => setMethods(null)}>{t.solutionMethods.back}</Button>
                     </div>
                 </div>
-                <MarkdownRenderer content={methods} />
+                <Explainable context={{ questionText: questionText ?? undefined, analysis: analysis ?? undefined }}>
+                    <MarkdownRenderer content={methods} />
+                </Explainable>
             </div>
         );
     }

@@ -1,10 +1,10 @@
 import "server-only";
 
-import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult, TutorReplyInput } from "./types";
+import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult, TutorReplyInput, ExplainStepInput } from "./types";
 import type { LatexFixInput, LatexFixResult } from './latex-fix';
 import type { QuestionSplitInput, QuestionSplitResult } from './question-split';
 import type { TextFixInput, TextFixResult } from './text-fix';
-import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest, generateTutorRequest } from './prompt-requests';
+import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest, generateTutorRequest, generateExplainStepRequest } from './prompt-requests';
 import { parseNarration, sanitizeSvgAnimation } from '../svg-animation';
 import type { NarrationSegment } from '../svg-animation';
 import { parseLatexFix } from './latex-fix';
@@ -340,7 +340,31 @@ export abstract class BaseAIProvider implements AIService {
         }
     }
 
-    async analyzeForGeogebra(questionText: string, answerText: string, analysis: string, previousErrors?: string): Promise<GeogebraAnalysisResult> {        const prompt = generateGeogebraRequest(questionText, answerText, analysis, previousErrors);
+    /**
+     * 只讲解答析里被选中的某一步：不重讲整题，说明这一步的作用、依据与常见误区。
+     */
+    async explainStep(input: ExplainStepInput): Promise<string> {
+        const prompt = generateExplainStepRequest(input);
+        logger.info({
+            provider: this.providerName,
+            questionLength: input.questionText.length,
+            selectedLength: input.selectedText.length,
+        }, 'Explain Step Request');
+
+        try {
+            const text = await this.run({ task: 'reanswer', system: prompt.system, user: prompt.user });
+            const reply = text.trim();
+            if (!reply) throw new Error('AI_EMPTY_EXPLAIN');
+            return reply;
+        } catch (error) {
+            logger.error({ error, stack: error instanceof Error ? error.stack : undefined }, 'Error during step explanation');
+            this.handleError(error);
+            throw error;
+        }
+    }
+
+    async analyzeForGeogebra(questionText: string, answerText: string, analysis: string, previousErrors?: string): Promise<GeogebraAnalysisResult> {
+        const prompt = generateGeogebraRequest(questionText, answerText, analysis, previousErrors);
         logger.info({ provider: this.providerName, questionLength: questionText.length }, 'GeoGebra Analysis Request');
 
         try {

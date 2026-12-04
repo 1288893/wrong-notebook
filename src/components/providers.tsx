@@ -13,6 +13,7 @@ import { AppShell } from "@/components/app-shell";
 import { BackgroundTasksButton } from "@/components/background-tasks-button";
 import { OutdatedBrowserNotice } from "@/components/outdated-browser-notice";
 import { FeedbackHost } from "@/components/ui/feedback-host";
+import { SelectionExplainHost } from "@/components/explain/selection-explain";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 import { installGlobalErrorLogging } from "@/lib/frontend-logger";
 import type { QuestionNumbering } from "@/lib/seq-no/seq-no-format";
@@ -34,6 +35,7 @@ export function Providers({ children, timeZone, questionNumbering }: { children:
                                 <BackgroundTasksButton />
                                 <AiConsentDialog />
                                 <FeedbackHost />
+                                <SelectionExplainHost />
                                 <ServiceWorkerRegister />
                             </QuestionNumberingProvider>
                         </TimeZoneProvider>

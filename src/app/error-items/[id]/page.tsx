@@ -26,6 +26,7 @@ import { PageLoading } from "@/components/ui/page-loading";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useDeleteVisibility } from "@/contexts/DeleteVisibilityContext";
 import { SolutionMethods } from "@/components/solution-methods";
+import { Explainable } from "@/components/explain/explainable";
 import { useQuestionNo } from "@/contexts/QuestionNumberingContext";
 import { apiClient } from "@/lib/api-client";
 import { confirmDialog, toast } from "@/lib/feedback";
@@ -175,6 +176,7 @@ export default function ErrorDetailPage() {
                     </div>
                 </div>
 
+                <Explainable context={{ errorItemId: item.id }} className="space-y-6">
                 <QuestionCard item={item} educationStage={educationStage} saveFields={saveFields} onUpdate={updateItem} reload={reload} onEnlarge={setViewerImageUrl} />
 
                 <MasteryPanel errorItemId={item.id} onMasteryStatusChange={setMasteryStatus} />
@@ -230,6 +232,7 @@ export default function ErrorDetailPage() {
                         emptyText={t.detail?.noMistakeAnalysis || "No mistake analysis yet."}
                     />
                 </div>
+                </Explainable>
 
                 <div className="space-y-6">
                     {svgAnimationEnabled && (

@@ -13,6 +13,7 @@ import { DEFAULT_PAGE_SIZE } from "@/lib/constants/pagination";
 import { toast } from "@/lib/feedback";
 import { frontendLogger } from "@/lib/frontend-logger";
 import { SolutionMethods } from "@/components/solution-methods";
+import { Explainable } from "@/components/explain/explainable";
 import type { DueReviewItem, PaginatedResponse, PracticeResult } from "@/types/api";
 
 interface ReviewSessionProps {
@@ -179,7 +180,9 @@ export function ReviewSession({ onClose }: ReviewSessionProps) {
                             <div className="rounded-lg border p-4">
                                 <h4 className="mb-1 font-semibold">{t.practice.detailedAnalysis}</h4>
                                 <SolutionMethods source="error-item" id={item.id} questionText={item.questionText} answerText={item.answerText} analysis={item.analysis}>
-                                    <MarkdownRenderer content={item.analysis} />
+                                    <Explainable context={{ errorItemId: item.id }}>
+                                        <MarkdownRenderer content={item.analysis} />
+                                    </Explainable>
                                 </SolutionMethods>
                             </div>
                         )}

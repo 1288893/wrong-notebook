@@ -22,6 +22,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PracticeHistory } from "@/components/practice/practice-history";
 import { PracticeQuestionDetailView } from "@/components/practice/practice-question-detail";
 import { SolutionMethods } from "@/components/solution-methods";
+import { Explainable } from "@/components/explain/explainable";
 
 export const dynamic = 'force-dynamic';
 
@@ -163,7 +164,9 @@ function PracticeContent() {
                                         answerText={question.answerText}
                                         analysis={question.analysis}
                                     >
-                                        <MarkdownRenderer content={question.analysis} />
+                                        <Explainable context={{ questionText: question.questionText, analysis: question.analysis }}>
+                                            <MarkdownRenderer content={question.analysis} />
+                                        </Explainable>
                                     </SolutionMethods>
                                 </CardContent>
                             </Card>

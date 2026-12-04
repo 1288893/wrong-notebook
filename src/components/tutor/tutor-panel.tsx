@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Mic, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
+import { Explainable } from "@/components/explain/explainable";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { frontendLogger } from "@/lib/frontend-logger";
 import { useAudioRecorder } from "@/lib/hooks/use-audio-recorder";
@@ -422,7 +423,9 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                                 message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'
                             }`}>
                                 {message.role === 'assistant' && message.content ? (
-                                    <MarkdownRenderer content={message.content} />
+                                    <Explainable context={{ errorItemId }}>
+                                        <MarkdownRenderer content={message.content} />
+                                    </Explainable>
                                 ) : message.role === 'assistant' ? (
                                     <span className="flex items-center gap-2 text-muted-foreground">
                                         <Loader2 className="h-3 w-3 animate-spin" />

@@ -38,8 +38,7 @@ export interface SolutionsResult {
 }
 
 /** 讲题模式的一轮输入：题目上下文 + 历史 + 学生这一轮的话 */
-export interface TutorReplyInput {
-    /** full = 完整讲解；hint = 只给提示不给答案 */
+export interface TutorReplyInput {    /** full = 完整讲解；hint = 只给提示不给答案 */
     mode: 'full' | 'hint';
     language: 'zh' | 'en';
     questionText: string;
@@ -51,6 +50,19 @@ export interface TutorReplyInput {
     knowledgePoints?: readonly string[];
     history?: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>;
     message: string;
+}
+
+/** 「针对选中的这一步详细讲」的输入：题目上下文 + 选中片段 */
+export interface ExplainStepInput {
+    language: 'zh' | 'en';
+    questionText: string;
+    answerText?: string | null;
+    analysis?: string | null;
+    /** 学生选中的那一小段（解析或讲解里的某一步） */
+    selectedText: string;
+    subject?: string | null;
+    gradeSemester?: string | null;
+    knowledgePoints?: readonly string[];
 }
 
 export type { FigureResult } from './schema';
@@ -144,6 +156,8 @@ export interface AIService {
     solveWithThreeMethods(questionText: string, language?: 'zh' | 'en', subject?: string | null, imageBase64?: string, gradeSemester?: string | null, context?: ReanswerContext): Promise<SolutionsResult>;
     /** 讲题模式的一轮回答：带题目上下文与历史对话 */
     tutorReply(input: TutorReplyInput): Promise<string>;
+    /** 只讲解答析里被选中的某一步（不重讲整题） */
+    explainStep(input: ExplainStepInput): Promise<string>;
     analyzeForGeogebra(questionText: string, answerText: string, analysis: string, previousErrors?: string): Promise<GeogebraAnalysisResult>;
     /** 只修复各字段中的 LaTeX 语法，返回 AI 修复后的字段内容 */
     fixLatex(input: LatexFixInput): Promise<LatexFixResult>;

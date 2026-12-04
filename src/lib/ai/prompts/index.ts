@@ -9,6 +9,7 @@ export * from './similar';
 export * from './reanswer';
 export * from './solutions';
 export * from './tutor';
+export * from './explain';
 export * from './figure';
 export * from './geogebra';
 export * from './latex-fix';

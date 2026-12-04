@@ -11,6 +11,7 @@ import { QuestionFigure } from "@/components/question-figure";
 import { PracticeFeedback } from "@/components/practice/practice-feedback";
 import { PracticeResultCard } from "@/components/practice-result-card";
 import { SolutionMethods } from "@/components/solution-methods";
+import { Explainable } from "@/components/explain/explainable";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePracticeQuestionSession } from "@/lib/hooks/use-practice-question-session";
 
@@ -126,7 +127,9 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <SolutionMethods source="practice" id={detail.id} questionText={question.questionText} answerText={question.answerText} analysis={question.analysis}>
-                                <MarkdownRenderer content={question.analysis} />
+                                <Explainable context={{ questionText: question.questionText, analysis: question.analysis }}>
+                                    <MarkdownRenderer content={question.analysis} />
+                                </Explainable>
                             </SolutionMethods>
                         </CardContent>
                     </Card>

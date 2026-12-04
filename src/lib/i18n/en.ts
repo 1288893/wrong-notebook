@@ -196,6 +196,13 @@ export const en = {
             failed: "Tutor failed, please retry later.",
             close: "Close",
         },
+        explain: {
+            action: "Explain this step",
+            title: "Step explanation",
+            loading: "Explaining…",
+            failed: "Failed to explain this step. Please try again.",
+            close: "Close",
+        },
         review: {
             title: "Today's Review",
             desc: "Questions due today, scheduled at 1, 2, 4, 7, 15 and 30 days. A correct answer moves a question to the next interval; a wrong answer starts over.",
