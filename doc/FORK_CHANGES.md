@@ -16,8 +16,8 @@
 - 会话保存在本机 IndexedDB（库 `wrong-notebook-tutor`，按错题区分），不写库、不迁移；防抖写入，关闭抽屉时补存一次
 - 朗读跟随统一语音设置：云端走 `/api/tts`，浏览器用 Web Speech API；语音输入用浏览器识别，不支持时隐藏麦克风
 - 语音输入不再静默失败：安全上下文（HTTPS/localhost）校验 + 错误码提示（权限被拒、语音服务不可用、无麦克风、国内网络无法访问浏览器语音服务等）
-- 语音输入改为**按住说话、松手识别**（pointer 事件，微信式），避免「点一下开始、再点一下结束」的困惑
-- 修复 iOS Safari / iPad 浏览器：朗读在点击同步阶段解锁音频（`await` 之后 iOS 会拒绝播放）；ASR 解码复用同一个 AudioContext（iOS 限制同时存在的实例数量，第二次会失败）
+- 语音输入改为**点一下开始、再点一下结束**（iOS 长按会弹出浏览器菜单，按住说话不可用）；麦克风按钮加大到 48px，录音中不再改变图标尺寸
+- 修复 iOS Safari / iPad 浏览器：朗读在点击同步阶段解锁音频并把 audio 元素挂到页面（`await` 之后 iOS 会拒绝播放）；ASR 在点击时同步激活 AudioContext（iOS 限制实例数量且要求在用户手势中激活）
 - 「语音讲解」新增 DeepSeek 供应商：`/v1/tools/tts`，音色 stella（女声）/ tide（男声），24kHz PCM，Key 同样复用 DeepSeek 渠道
 - 说明：讲题接口优先走 DeepSeek 的 OpenAI 兼容流式通道（`/chat/completions` + `stream: true`），逐 token 下发；未配置 DeepSeek Key 或流式失败时回退为「整段生成后分块下发」，前端协议不变
 

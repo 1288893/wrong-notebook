@@ -43,6 +43,18 @@ function getAudioContext(): AudioContext {
     return sharedContext;
 }
 
+/** 在用户点击的同步阶段调用：提前创建并激活 AudioContext（iOS 要求） */
+export function primeAudioContext(): void {
+    try {
+        const context = getAudioContext();
+        if (context.state === "suspended") void context.resume().catch(() => {
+            // 恢复失败时等解码阶段再试
+        });
+    } catch {
+        // 不支持 AudioContext 时静默跳过
+    }
+}
+
 /** 把录音得到的压缩音频解码成单声道 WAV，便于上传给 ASR */
 export async function audioBlobToWav(blob: Blob): Promise<Blob> {
     const context = getAudioContext();

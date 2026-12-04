@@ -156,7 +156,7 @@ export const en = {
             thinking: "Thinking…",
             speak: "Read aloud",
             speakInput: "Voice input",
-            holdToTalk: "Hold to talk, release to send",
+            holdToTalk: "Tap to start recording, tap again to stop",
             listening: "Listening…",
             recording: "Recording, tap again to stop",
             transcribing: "Transcribing…",

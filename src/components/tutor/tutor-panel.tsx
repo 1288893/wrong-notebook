@@ -9,7 +9,7 @@ import { frontendLogger } from "@/lib/frontend-logger";
 import { useSpeechRecognition } from "@/lib/hooks/use-speech-recognition";
 import { useTutorSpeech } from "@/lib/hooks/use-tutor-speech";
 import { useAudioRecorder } from "@/lib/hooks/use-audio-recorder";
-import { audioBlobToWav } from "@/lib/audio/wav-encode";
+import { audioBlobToWav, primeAudioContext } from "@/lib/audio/wav-encode";
 import { loadTutorSession, saveTutorSession } from "@/lib/tutor/session-store";
 import type { TutorMessage, TutorMode } from "@/lib/tutor/session-store";
 
@@ -50,9 +50,6 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
     const [error, setError] = useState<string | null>(null);
     const [transcribing, setTranscribing] = useState(false);
     const [asrError, setAsrError] = useState<string | null>(null);
-    /** 按住说话：手指抬起时如果录音还没真正开始，先记下，等开始后立刻结束 */
-    const releasingRef = useRef(false);
-    const startingRef = useRef(false);
     const listRef = useRef<HTMLDivElement>(null);
     /** 是否已经从 IndexedDB 读取过：避免首次挂载（open=false）把空会话写回去 */
     const loadedRef = useRef(false);
@@ -67,29 +64,21 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
     const micAvailable = usingBrowserAsr || recorder.supported;
     const micActive = usingBrowserAsr ? speech.listening : recorder.recording;
 
-    /** 按住开始录音/识别，松手结束并转文字（微信式按住说话） */
-    const beginMic = async () => {
+    /** 点一下开始，再点一下结束并转文字（iOS 上长按会弹浏览器菜单，所以不用按住说话） */
+    const toggleMic = async () => {
         if (streaming || transcribing) return;
         setAsrError(null);
-        releasingRef.current = false;
         if (usingBrowserAsr) {
-            speech.start();
+            if (speech.listening) speech.stop();
+            else speech.start();
             return;
         }
-        startingRef.current = true;
-        const started = await recorder.start();
-        startingRef.current = false;
-        if (started && releasingRef.current) void finishMic();
-    };
-
-    const finishMic = async () => {
-        releasingRef.current = true;
-        if (startingRef.current) return;
-        if (usingBrowserAsr) {
-            speech.stop();
+        if (!recorder.recording) {
+            // 同步创建/恢复 AudioContext：iOS 要求音频上下文在用户手势里激活
+            primeAudioContext();
+            await recorder.start();
             return;
         }
-        if (!recorder.recording) return;
         const blob = await recorder.stop();
         if (!blob) return;
         setTranscribing(true);
@@ -308,24 +297,14 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                             {micAvailable ? (
                                 <Button
                                     type="button"
-                                    size="sm"
                                     variant={micActive ? 'default' : 'outline'}
                                     disabled={streaming || transcribing}
                                     title={t.tutor.holdToTalk}
-                                    style={{ touchAction: 'none', userSelect: 'none' }}
-                                    onPointerDown={(event) => {
-                                        event.preventDefault();
-                                        event.currentTarget.setPointerCapture(event.pointerId);
-                                        void beginMic();
-                                    }}
-                                    onPointerUp={(event) => {
-                                        event.preventDefault();
-                                        void finishMic();
-                                    }}
-                                    onPointerCancel={() => void finishMic()}
-                                    onContextMenu={(event) => event.preventDefault()}
+                                    aria-label={t.tutor.holdToTalk}
+                                    className="h-12 w-12 shrink-0 touch-none select-none rounded-full p-0"
+                                    onClick={() => void toggleMic()}
                                 >
-                                    {transcribing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
+                                    <Mic className="h-6 w-6" />
                                 </Button>
                             ) : (
                                 <span className="text-xs text-muted-foreground">

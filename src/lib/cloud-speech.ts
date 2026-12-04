@@ -42,7 +42,13 @@ let audioUnlocked = false;
 
 export function getSpeechAudio(): HTMLAudioElement | null {
     if (typeof window === "undefined" || typeof Audio === "undefined") return null;
-    audioElement ??= new Audio();
+    if (!audioElement) {
+        audioElement = new Audio();
+        // iOS 对未挂到页面上的音频元素限制更严，创建时就挂进去；playsInline 避免全屏接管
+        (audioElement as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
+        audioElement.preload = "auto";
+        if (document.body) document.body.appendChild(audioElement);
+    }
     return audioElement;
 }
 
@@ -74,10 +80,11 @@ function silentWavUrl(): string {
 export function unlockSpeechAudio() {
     const audio = getSpeechAudio();
     if (!audio || audioUnlocked) return;
-    audioUnlocked = true;
     audio.src = silentWavUrl();
-    audio.play().catch(() => {
-        // 没有在点击中调用时会被拒绝，下次点击再试
+    // 只有真正播放成功才算解锁；失败时保持未解锁，下次点击再试
+    void audio.play().then(() => {
+        audioUnlocked = true;
+    }).catch(() => {
         audioUnlocked = false;
     });
 }

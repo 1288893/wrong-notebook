@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { getSpeechAudio, getSpeechMode, requestSpeech, unlockSpeechAudio } from "@/lib/cloud-speech";
+import type { SpeechMode } from "@/lib/cloud-speech";
 import { findVoice, getSynth, unlockSpeech } from "@/lib/svg-narration/browser-speech";
 
 /** 朗读前去掉 Markdown 与公式标记，避免把符号念出来 */
@@ -22,6 +23,16 @@ export function stripMarkdownForSpeech(text: string): string {
  * - 设置为浏览器：用 Web Speech API 本地合成
  */
 export function useTutorSpeech(language: "zh" | "en") {
+    // 提前缓存语音模式：点击时不再 await，iOS 才允许同步 speak()/play()
+    const modeRef = useRef<SpeechMode | null>(null);
+    useEffect(() => {
+        void getSpeechMode().then((mode) => {
+            modeRef.current = mode;
+        }).catch(() => {
+            modeRef.current = "browser";
+        });
+    }, []);
+
     const stop = useCallback(() => {
         getSynth()?.cancel();
         const audio = getSpeechAudio();
@@ -41,7 +52,7 @@ export function useTutorSpeech(language: "zh" | "en") {
         unlockSpeechAudio();
         unlockSpeech();
 
-        const mode = await getSpeechMode();
+        const mode = modeRef.current ?? await getSpeechMode();
         if (mode === "cloud") {
             const url = await requestSpeech(plain, language);
             const audio = getSpeechAudio();

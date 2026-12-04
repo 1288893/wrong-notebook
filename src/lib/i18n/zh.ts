@@ -156,7 +156,7 @@ export const zh = {
             thinking: "思考中…",
             speak: "朗读",
             speakInput: "语音输入",
-            holdToTalk: "按住说话，松手结束",
+            holdToTalk: "点一下开始录音，再点一下结束",
             listening: "正在听…",
             recording: "正在录音，再点一次结束",
             transcribing: "正在识别…",
