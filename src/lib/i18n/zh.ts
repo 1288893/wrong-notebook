@@ -160,6 +160,7 @@ export const zh = {
             listening: "正在听…",
             recording: "正在录音，再点一次结束",
             transcribing: "正在识别…",
+            ttsFailed: "朗读失败",
             micUnsupported: "当前浏览器不支持语音输入",
             micErrors: {
                 insecure: "语音输入需要 HTTPS 或 localhost 打开（当前是普通 HTTP，浏览器禁止使用麦克风）",

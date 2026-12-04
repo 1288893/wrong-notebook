@@ -43,6 +43,11 @@ function getAudioContext(): AudioContext {
     return sharedContext;
 }
 
+/** 全局共用的 AudioContext：录音采集与朗读播放都复用它（iOS 限制实例数量） */
+export function getSharedAudioContext(): AudioContext {
+    return getAudioContext();
+}
+
 /** 在用户点击的同步阶段调用：提前创建并激活 AudioContext（iOS 要求） */
 export function primeAudioContext(): void {
     try {

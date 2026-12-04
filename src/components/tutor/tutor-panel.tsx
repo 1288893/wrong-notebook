@@ -54,7 +54,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
     /** 是否已经从 IndexedDB 读取过：避免首次挂载（open=false）把空会话写回去 */
     const loadedRef = useRef(false);
     const latestRef = useRef<{ mode: TutorMode; messages: TutorMessage[] }>({ mode: 'full', messages: [] });
-    const { speak } = useTutorSpeech(language);
+    const { speak, error: ttsError } = useTutorSpeech(language);
     const speech = useSpeechRecognition(language, (text) => {
         setInput((current) => (current ? `${current} ${text}` : text));
     });
@@ -83,7 +83,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
         if (!blob) return;
         setTranscribing(true);
         try {
-            const wav = await audioBlobToWav(blob);
+            const wav = blob.type === 'audio/wav' ? blob : await audioBlobToWav(blob);
             const form = new FormData();
             form.append('file', wav, 'speech.wav');
             const response = await fetch('/api/asr', { method: 'POST', body: form });
@@ -331,6 +331,9 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                                     ? t.tutor.micErrors.asrBusy
                                     : t.tutor.micErrors.asrFailed}
                         </p>
+                    )}
+                    {ttsError && (
+                        <p className="mt-1 text-xs text-destructive">{t.tutor.ttsFailed}（{ttsError}）</p>
                     )}
                     {!asrError && speech.supported && speech.error && speech.error !== 'no-speech' && speech.error !== 'aborted' && (
                         <p className="mt-1 text-xs text-muted-foreground">

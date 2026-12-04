@@ -160,6 +160,7 @@ export const en = {
             listening: "Listening…",
             recording: "Recording, tap again to stop",
             transcribing: "Transcribing…",
+            ttsFailed: "Read aloud failed",
             micUnsupported: "Voice input is not supported in this browser",
             micErrors: {
                 insecure: "Voice input needs HTTPS or localhost (plain HTTP blocks the microphone)",
