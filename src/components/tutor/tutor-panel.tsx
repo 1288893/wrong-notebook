@@ -1,13 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Mic, Send, Volume2, X } from "lucide-react";
+import { Loader2, Mic, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { frontendLogger } from "@/lib/frontend-logger";
 import { useSpeechRecognition } from "@/lib/hooks/use-speech-recognition";
-import { useTutorSpeech } from "@/lib/hooks/use-tutor-speech";
 import { useAudioRecorder } from "@/lib/hooks/use-audio-recorder";
 import { audioBlobToWav, primeAudioContext } from "@/lib/audio/wav-encode";
 import { loadTutorSession, saveTutorSession } from "@/lib/tutor/session-store";
@@ -54,11 +53,16 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
     /** 是否已经从 IndexedDB 读取过：避免首次挂载（open=false）把空会话写回去 */
     const loadedRef = useRef(false);
     const latestRef = useRef<{ mode: TutorMode; messages: TutorMessage[] }>({ mode: 'full', messages: [] });
-    const { speak, stop: stopSpeaking, error: ttsError, playing: ttsPlaying } = useTutorSpeech(language);
     const speech = useSpeechRecognition(language, (text) => {
         setInput((current) => (current ? `${current} ${text}` : text));
     });
     const recorder = useAudioRecorder();
+    const releaseRecorder = recorder.release;
+    // 关闭抽屉时释放麦克风，避免一直占用
+    useEffect(() => {
+        if (open) return;
+        releaseRecorder();
+    }, [open, releaseRecorder]);
     // 浏览器自带识别可用时用它；不可用或报错（例如国内无法访问 Google 语音服务）时退回录音上传
     const usingBrowserAsr = speech.supported && !speech.error;
     const micAvailable = usingBrowserAsr || recorder.supported;
@@ -251,17 +255,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                                 message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'
                             }`}>
                                 {message.role === 'assistant' && message.content ? (
-                                    <>
-                                        <MarkdownRenderer content={message.content} />
-                                        <button
-                                            type="button"
-                                            className={`mt-1 flex items-center gap-1 text-xs ${ttsPlaying ? 'text-primary font-medium' : 'text-muted-foreground hover:text-foreground'}`}
-                                            onClick={() => { if (ttsPlaying) stopSpeaking(); else void speak(message.content); }}
-                                        >
-                                            <Volume2 className={ttsPlaying ? 'h-3 w-3 animate-pulse text-primary' : 'h-3 w-3'} />
-                                            {ttsPlaying ? t.tutor.speaking : t.tutor.speak}
-                                        </button>
-                                    </>
+                                    <MarkdownRenderer content={message.content} />
                                 ) : message.role === 'assistant' ? (
                                     <span className="flex items-center gap-2 text-muted-foreground">
                                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -331,9 +325,6 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                                     ? t.tutor.micErrors.asrBusy
                                     : t.tutor.micErrors.asrFailed}
                         </p>
-                    )}
-                    {ttsError && (
-                        <p className="mt-1 text-xs text-destructive">{t.tutor.ttsFailed}（{ttsError}）</p>
                     )}
                     {!asrError && speech.supported && speech.error && speech.error !== 'no-speech' && speech.error !== 'aborted' && (
                         <p className="mt-1 text-xs text-muted-foreground">
