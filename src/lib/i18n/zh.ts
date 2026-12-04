@@ -169,6 +169,7 @@ export const zh = {
                 "not-allowed": "麦克风权限被拒绝，请在浏览器地址栏允许麦克风",
                 "service-not-allowed": "浏览器语音服务不可用（国内网络通常无法使用 Chrome 自带的语音识别）",
                 "audio-capture": "没有检测到麦克风",
+                noData: "这次没有采集到声音数据（可能是麦克风被别的应用占用），请再试一次",
                 network: "语音识别需要联网，且国内网络可能无法访问浏览器语音服务",
                 "no-speech": "没有听到声音，请再说一次",
                 aborted: "语音识别已取消",

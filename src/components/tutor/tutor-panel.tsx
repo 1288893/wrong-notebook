@@ -331,6 +331,14 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                             {t.tutor.micErrors[speech.error] ?? t.tutor.micErrors.unknown}
                         </p>
                     )}
+                    {recorder.error && (
+                        <p className="mt-1 text-xs text-destructive">
+                            {recorder.error === 'no-data' ? t.tutor.micErrors.noData : t.tutor.micErrors[recorder.error] ?? t.tutor.micErrors.unknown}
+                        </p>
+                    )}
+                    {recorder.diagnostics && (
+                        <p className="mt-1 break-all font-mono text-[10px] text-muted-foreground">{recorder.diagnostics}</p>
+                    )}
                 </div>
             </div>
         </div>

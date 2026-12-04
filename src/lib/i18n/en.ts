@@ -169,6 +169,7 @@ export const en = {
                 "not-allowed": "Microphone permission denied; allow it in the address bar",
                 "service-not-allowed": "The browser speech service is unavailable",
                 "audio-capture": "No microphone detected",
+                noData: "No audio was captured this time (the microphone may be busy). Please try again.",
                 network: "Speech recognition needs network access",
                 "no-speech": "No speech detected, please try again",
                 aborted: "Speech recognition was cancelled",
