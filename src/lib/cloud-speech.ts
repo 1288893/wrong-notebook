@@ -80,11 +80,10 @@ function silentWavUrl(): string {
 export function unlockSpeechAudio() {
     const audio = getSpeechAudio();
     if (!audio || audioUnlocked) return;
+    // 先乐观置位：同步语义对调用方友好；播放被拒时回滚，下次点击再试
+    audioUnlocked = true;
     audio.src = silentWavUrl();
-    // 只有真正播放成功才算解锁；失败时保持未解锁，下次点击再试
-    void audio.play().then(() => {
-        audioUnlocked = true;
-    }).catch(() => {
+    void audio.play().catch(() => {
         audioUnlocked = false;
     });
 }
