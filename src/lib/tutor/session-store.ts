@@ -14,6 +14,8 @@ const DB_VERSION = 1;
 export type TutorMode = 'full' | 'hint';
 
 export interface TutorMessage {
+    /** 消息稳定 id：异步更新（语音转写）按它定位，不依赖对象引用 */
+    id?: string;
     role: 'user' | 'assistant';
     content: string;
     /** voice：用户发的语音消息（气泡里可播放）；缺省为文字 */

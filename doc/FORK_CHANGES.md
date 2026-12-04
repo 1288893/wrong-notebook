@@ -7,6 +7,16 @@
 - 部署分支：`main`
 - 部署方式：`docker build -t wrong-notebook:local .` + `docker compose up -d`
 
+## 2026-12-04
+
+### 讲题语音输入（修复：只保留一条路 + 不再静默失败）
+
+- 语音输入只保留一条路：录音（MediaRecorder）→ `/api/asr`（DeepSeek）→ 自动发送。删除浏览器自带 Web Speech 识别与 `src/lib/hooks/use-speech-recognition.ts`：iOS 第三方浏览器（Chrome）有 `webkitSpeechRecognition` 对象但不工作，旧逻辑只看构造函数在不在，于是麦克风按钮「变高亮但不出声」且永不降级到录音
+- 修复状态卡死：识别请求 60 秒超时、回答流 60 秒无数据即中止；识别/回答期间不再允许发文字消息（旧逻辑用旧消息列表覆盖，会把语音气泡顶掉）
+- 录音防重入：等待麦克风授权期间重复点击不再起第二个 recorder；面板关闭时若有等待中的 `stop()` 直接返回 null，不再永久挂起；`supported` 改为挂载后检测，避免水合不一致
+- 上传前统一重采样到 24 kHz 单声道（DeepSeek 允许列表内，且在 Web Audio 规范保证支持的 22050~96000 区间），115 秒自动结束并发送，120 秒录音也不会超过 8 MiB
+- `/api/asr` 不再把具体原因压成同一个错误：400/401/402/408/413/429/503/504 分别映射为 ASR_BAD_FORMAT / ASR_KEY_INVALID / ASR_NO_BALANCE / ASR_UPLOAD_TIMEOUT / AUDIO_TOO_LARGE / ASR_BUSY / ASR_UNAVAILABLE；原因放 `message`（前端优先读它），上游原文放 `details`，界面诊断行一并显示
+- 语音消息按稳定 `id` 定位更新（不再依赖对象引用），识别中重开面板也不会卡在「正在识别…」
 ## 2026-12-03
 
 ### 讲题模式（P0，错题详情）

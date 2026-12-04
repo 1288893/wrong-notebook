@@ -33,6 +33,14 @@ export function encodeWavMono(samples: Float32Array, sampleRate: number): Blob {
 }
 
 /**
+ * 上传前统一重采样到 24 kHz 单声道：
+ * - 24000 在 DeepSeek 允许的 WAV 采样率列表内，也落在 Web Audio 规范保证支持的 22050~96000 区间；
+ *   16000 虽被 DeepSeek 接受，但旧版 WebKit 的 OfflineAudioContext 会直接抛错
+ * - 48 kHz 单声道 16 位约 96 KB/s，87 秒就超过 ASR 的 8 MiB 上限；24 kHz 约 48 KB/s，120 秒也放得下
+ */
+const ASR_SAMPLE_RATE = 24000;
+
+/**
  * 复用同一个 AudioContext：iOS Safari 对同时存在的 AudioContext 数量有限制，
  * 每次解码都新建会在第二次之后失败。
  */
@@ -60,7 +68,24 @@ export function primeAudioContext(): void {
     }
 }
 
-/** 把录音得到的压缩音频解码成单声道 WAV，便于上传给 ASR */
+/** 用 OfflineAudioContext 重采样并混成单声道；不可用或抛错时返回 null */
+async function resampleMono(audio: AudioBuffer, sampleRate: number): Promise<Float32Array | null> {
+    if (typeof OfflineAudioContext === "undefined") return null;
+    try {
+        const length = Math.max(1, Math.ceil(audio.duration * sampleRate));
+        const offline = new OfflineAudioContext(1, length, sampleRate);
+        const source = offline.createBufferSource();
+        source.buffer = audio;
+        source.connect(offline.destination);
+        source.start();
+        const rendered = await offline.startRendering();
+        return rendered.getChannelData(0);
+    } catch {
+        return null;
+    }
+}
+
+/** 把录音得到的压缩音频解码并转成单声道 WAV，便于上传给 ASR */
 export async function audioBlobToWav(blob: Blob): Promise<Blob> {
     const context = getAudioContext();
     if (context.state === "suspended") {
@@ -69,5 +94,8 @@ export async function audioBlobToWav(blob: Blob): Promise<Blob> {
         });
     }
     const audio = await context.decodeAudioData(await blob.arrayBuffer());
+    const resampled = await resampleMono(audio, ASR_SAMPLE_RATE);
+    if (resampled) return encodeWavMono(resampled, ASR_SAMPLE_RATE);
+    // 退路：保持原采样率（44100/48000 也在允许列表内，只是体积更大）
     return encodeWavMono(audio.getChannelData(0), audio.sampleRate);
 }

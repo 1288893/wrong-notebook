@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { badRequest } from "@/lib/api-errors";
+import { badRequest, createErrorResponse } from "@/lib/api-errors";
 import { withUser } from "@/lib/api-handler";
 import { createLogger } from "@/lib/logger";
 import { getAppConfig } from "@/lib/config";
@@ -11,11 +11,31 @@ const logger = createLogger('api:asr');
 const ASR_ENDPOINT = 'https://api.deepseek.com/v1/tools/asr';
 /** 官方限制：最大 8 MiB、最长 120 秒 */
 const MAX_BYTES = 8 * 1024 * 1024;
+/** 上游整段识别最长 120 秒，留出网络余量 */
+const UPSTREAM_TIMEOUT_MS = 90_000;
+
+/**
+ * 把上游状态码映射成前端能区分的原因。
+ * 具体原因放在 message（前端优先读它），上游原文放在 details，界面诊断行会一并显示。
+ */
+function mapUpstreamStatus(status: number): { code: string; status: number } {
+    switch (status) {
+        case 400: return { code: 'ASR_BAD_FORMAT', status: 400 };
+        case 401: return { code: 'ASR_KEY_INVALID', status: 502 };
+        case 402: return { code: 'ASR_NO_BALANCE', status: 502 };
+        case 408: return { code: 'ASR_UPLOAD_TIMEOUT', status: 504 };
+        case 413: return { code: 'AUDIO_TOO_LARGE', status: 413 };
+        case 429: return { code: 'ASR_BUSY', status: 429 };
+        case 503:
+        case 504: return { code: 'ASR_UNAVAILABLE', status: 503 };
+        default: return { code: 'ASR_FAILED', status: 502 };
+    }
+}
 
 /**
  * POST /api/asr
  * 接收录音（multipart/form-data 的 file 字段，WAV 16 位 PCM 或 Ogg Opus），
- * 转发给 DeepSeek ASR，返回 { text }。语音输入在浏览器自带识别不可用时使用这条通道。
+ * 转发给 DeepSeek ASR，返回 { text }。语音输入统一走这条通道。
  */
 async function handlePost(req: Request) {
     const form = await req.formData().catch(() => null);
@@ -24,22 +44,35 @@ async function handlePost(req: Request) {
         return badRequest("INVALID_AUDIO");
     }
     if (file.size > MAX_BYTES) {
-        return badRequest("AUDIO_TOO_LARGE");
+        return createErrorResponse("AUDIO_TOO_LARGE", 413);
     }
 
     // 复用「AI 设置」里 DeepSeek 渠道的 Key；没有配置时明确提示
     const vendor = resolveVendorConfig('deepseek', getAppConfig().deepseek);
     if (!vendor.apiKey) {
-        return badRequest("ASR_NOT_CONFIGURED");
+        return createErrorResponse("ASR_NOT_CONFIGURED", 400);
     }
 
     const upstream = new FormData();
     upstream.append('file', file, file.name || 'speech.wav');
-    const response = await fetch(ASR_ENDPOINT, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${vendor.apiKey}` },
-        body: upstream,
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+    let response: Response;
+    try {
+        response = await fetch(ASR_ENDPOINT, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${vendor.apiKey}` },
+            body: upstream,
+            signal: controller.signal,
+        });
+    } catch (error) {
+        const aborted = error instanceof Error && error.name === 'AbortError';
+        logger.error({ aborted, message: error instanceof Error ? error.message : String(error) }, 'DeepSeek ASR request failed');
+        return createErrorResponse(aborted ? 'ASR_TIMEOUT' : 'ASR_UNREACHABLE', 504);
+    } finally {
+        clearTimeout(timer);
+    }
+
     const data = await response.json().catch(() => null) as {
         text?: string;
         duration_ms?: number;
@@ -47,12 +80,14 @@ async function handlePost(req: Request) {
     } | null;
 
     if (!response.ok) {
-        logger.error({ status: response.status, message: data?.error?.message }, 'DeepSeek ASR failed');
-        return badRequest(response.status === 429 ? "ASR_BUSY" : "ASR_FAILED");
+        const mapped = mapUpstreamStatus(response.status);
+        const upstreamMessage = data?.error?.message ?? null;
+        logger.error({ status: response.status, code: mapped.code, upstreamMessage }, 'DeepSeek ASR failed');
+        return createErrorResponse(mapped.code, mapped.status, undefined, { upstreamStatus: response.status, upstreamMessage });
     }
     const text = data?.text?.trim();
     if (!text) {
-        return badRequest("ASR_EMPTY");
+        return createErrorResponse("ASR_EMPTY", 502);
     }
     return NextResponse.json({ text, durationMs: data?.duration_ms ?? null });
 }

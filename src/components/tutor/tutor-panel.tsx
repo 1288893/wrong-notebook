@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { frontendLogger } from "@/lib/frontend-logger";
-import { useSpeechRecognition } from "@/lib/hooks/use-speech-recognition";
 import { useAudioRecorder } from "@/lib/hooks/use-audio-recorder";
 import type { RecordedAudio } from "@/lib/hooks/use-audio-recorder";
 import { audioBlobToWav, primeAudioContext } from "@/lib/audio/wav-encode";
@@ -18,6 +17,21 @@ interface TutorPanelProps {
     open: boolean;
     onClose: () => void;
 }
+
+/** 语音上限：DeepSeek ASR 最长 120 秒、8 MiB；留余量自动收尾 */
+const MAX_RECORD_MS = 115_000;
+const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+/** 上传与回答流都加超时：请求卡住时不能把按钮永久禁掉 */
+const ASR_TIMEOUT_MS = 60_000;
+const STREAM_STALL_MS = 60_000;
+
+let messageSeq = 0;
+function nextMessageId(): string {
+    messageSeq += 1;
+    return `m${Date.now().toString(36)}-${messageSeq}`;
+}
+
+type ChatMessage = TutorMessage & { audioUrl?: string };
 
 function parseSseBlocks(buffer: string): { rest: string; events: { event: string; data: string }[] } {
     const blocks = buffer.split('\n\n');
@@ -33,16 +47,27 @@ function parseSseBlocks(buffer: string): { rest: string; events: { event: string
     return { rest, events };
 }
 
+function isAbort(err: unknown): boolean {
+    return err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError');
+}
+/** 后端或网关没给出可读原因时，按状态码兜底（例如反代拦截上传返回 413 HTML） */
+function mapHttpReason(status: number): string {
+    if (status === 401) return 'UNAUTHORIZED';
+    if (status === 413) return 'AUDIO_TOO_LARGE';
+    if (status === 429) return 'ASR_BUSY';
+    if (status === 502 || status === 503 || status === 504) return 'ASR_UNAVAILABLE';
+    return `HTTP_${status}`;
+}
+
 /**
  * 讲题模式：错题详情里的对话抽屉。
  *
  * - 两种讲法：完整讲解 / 思路引导（只提示不给答案）
  * - 回答以 SSE 流式返回，边收边渲染
- * - 会话保存在本机 sessionStorage（按错题 id 区分），刷新不丢、不写库
- * - 朗读跟随统一语音设置；语音输入用浏览器识别（不支持的浏览器隐藏麦克风）
+ * - 会话保存在本机 IndexedDB（按错题 id 区分），刷新不丢、不写库
+ * - 语音输入只有一条路：录音（MediaRecorder）→ /api/asr（DeepSeek）→ 自动发送。
+ *   不再使用浏览器自带识别：它在 iOS 第三方浏览器上「对象存在但不工作」，且国内网络常不可用
  */
-type ChatMessage = TutorMessage & { audioUrl?: string };
-
 export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
     const { t, language } = useLanguage();
     const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -52,31 +77,51 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
     const [error, setError] = useState<string | null>(null);
     const [transcribing, setTranscribing] = useState(false);
     const [asrError, setAsrError] = useState<string | null>(null);
+    const [voiceNote, setVoiceNote] = useState<string | null>(null);
+    const [asrDiag, setAsrDiag] = useState('');
     const listRef = useRef<HTMLDivElement>(null);
     /** 是否已经从 IndexedDB 读取过：避免首次挂载（open=false）把空会话写回去 */
     const loadedRef = useRef(false);
     const latestRef = useRef<{ mode: TutorMode; messages: ChatMessage[] }>({ mode: 'full', messages: [] });
-    const speech = useSpeechRecognition(language, (text) => {
-        setInput((current) => (current ? `${current} ${text}` : text));
-    });
+    const streamingRef = useRef(false);
+    const streamAbortRef = useRef<AbortController | null>(null);
+    const finishingRef = useRef(false);
+
     const recorder = useAudioRecorder();
+    const recorderStart = recorder.start;
+    const recorderStop = recorder.stop;
     const releaseRecorder = recorder.release;
+
     // 关闭抽屉时释放麦克风，避免一直占用
     useEffect(() => {
         if (open) return;
         releaseRecorder();
     }, [open, releaseRecorder]);
-    // 浏览器自带识别可用时用它；不可用或报错（例如国内无法访问 Google 语音服务）时退回录音上传
-    const usingBrowserAsr = speech.supported && !speech.error;
-    const micAvailable = usingBrowserAsr || recorder.supported;
-    const micActive = usingBrowserAsr ? speech.listening : recorder.recording;
+
+    // 卸载时中止还在进行的回答流，并回收语音气泡的临时音频地址
+    useEffect(() => () => {
+        streamAbortRef.current?.abort();
+        latestRef.current.messages.forEach((message) => {
+            if (message.audioUrl) URL.revokeObjectURL(message.audioUrl);
+        });
+    }, []);
 
     /** 把一轮问题发给讲题接口，助手回复以 SSE 流式追加到最后一条消息 */
     const streamTutor = useCallback(async (text: string, history: ChatMessage[]) => {
-        if (streaming) return;
-        setMessages((current) => [...current, { role: 'assistant', content: '' }]);
+        if (streamingRef.current) return;
+        streamingRef.current = true;
         setStreaming(true);
         setError(null);
+        setMessages((current) => [...current, { id: nextMessageId(), role: 'assistant', content: '' }]);
+
+        const controller = new AbortController();
+        streamAbortRef.current = controller;
+        // 60 秒没有任何数据就中止：否则卡住的流会把发送与麦克风按钮永久禁掉
+        let stallTimer = window.setTimeout(() => controller.abort(), STREAM_STALL_MS);
+        const resetStall = () => {
+            window.clearTimeout(stallTimer);
+            stallTimer = window.setTimeout(() => controller.abort(), STREAM_STALL_MS);
+        };
 
         let reply = '';
         try {
@@ -85,15 +130,16 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     errorItemId,
-                    mode,
+                    mode: latestRef.current.mode,
                     message: text,
                     language,
                     history: history.map(({ role, content }) => ({ role, content })),
                 }),
+                signal: controller.signal,
             });
             if (!response.ok) {
-                const data = await response.json().catch(() => null) as { code?: string; message?: string } | null;
-                throw new Error(data?.code || data?.message || `HTTP ${response.status}`);
+                const data = await response.json().catch(() => null) as { message?: string; code?: string } | null;
+                throw new Error(data?.message || data?.code || `HTTP ${response.status}`);
             }
             if (!response.body) throw new Error('NO_STREAM');
 
@@ -104,6 +150,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
             while (true) {
                 const { value, done } = await reader.read();
                 if (done) break;
+                resetStall();
                 buffer += decoder.decode(value, { stream: true });
                 const parsed = parseSseBlocks(buffer);
                 buffer = parsed.rest;
@@ -112,7 +159,13 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                         const payload = JSON.parse(data) as { text?: string };
                         if (!payload.text) continue;
                         reply += payload.text;
-                        setMessages((current) => [...current.slice(0, -1), { role: 'assistant', content: reply }]);
+                        setMessages((current) => {
+                            const last = current[current.length - 1];
+                            if (!last || last.role !== 'assistant') {
+                                return [...current, { id: nextMessageId(), role: 'assistant', content: reply }];
+                            }
+                            return [...current.slice(0, -1), { ...last, content: reply }];
+                        });
                     } else if (event === 'error') {
                         failure = (JSON.parse(data) as { code?: string }).code ?? 'TUTOR_FAILED';
                     }
@@ -121,21 +174,26 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
             if (failure) throw new Error(failure);
             if (!reply.trim()) throw new Error('EMPTY_REPLY');
         } catch (err) {
-            const code = err instanceof Error ? err.message : String(err);
+            const code = isAbort(err) ? 'STREAM_TIMEOUT' : (err instanceof Error ? err.message : String(err));
             frontendLogger.error('[Tutor]', 'chat failed', { code });
             setError(code === 'AI_DAILY_LIMIT' ? t.tutor.quota : t.tutor.failed);
             setMessages((current) => (current[current.length - 1]?.role === 'assistant' && !current[current.length - 1].content
                 ? current.slice(0, -1)
                 : current));
         } finally {
+            window.clearTimeout(stallTimer);
+            streamAbortRef.current = null;
+            streamingRef.current = false;
             setStreaming(false);
         }
-    }, [errorItemId, language, mode, streaming, t.tutor.failed, t.tutor.quota]);
+    }, [errorItemId, language, t.tutor.failed, t.tutor.quota]);
 
     /** 语音消息：先显示语音气泡，再后台识别，识别完自动发给老师 */
     const sendVoice = useCallback(async (recorded: RecordedAudio) => {
+        const id = nextMessageId();
         const audioUrl = URL.createObjectURL(recorded.blob);
         const voice: ChatMessage = {
+            id,
             role: 'user',
             content: '',
             kind: 'voice',
@@ -143,48 +201,96 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
             transcription: 'pending',
             audioUrl,
         };
-        const base: ChatMessage[] = [...messages, voice];
-        setMessages(base);
+        setMessages((current) => [...current, voice]);
         setTranscribing(true);
         setAsrError(null);
+        setAsrDiag('');
+
         try {
             const wav = recorded.blob.type === 'audio/wav' ? recorded.blob : await audioBlobToWav(recorded.blob);
+            if (wav.size > MAX_UPLOAD_BYTES) {
+                setAsrDiag(`upload ${wav.size} bytes > ${MAX_UPLOAD_BYTES}`);
+                throw new Error('AUDIO_TOO_LARGE');
+            }
             const form = new FormData();
             form.append('file', wav, 'speech.wav');
-            const response = await fetch('/api/asr', { method: 'POST', body: form });
-            const data = await response.json().catch(() => null) as { text?: string; code?: string } | null;
-            if (!response.ok || !data?.text) {
-                throw new Error(data?.code || 'ASR_FAILED');
+            const controller = new AbortController();
+            const timer = window.setTimeout(() => controller.abort(), ASR_TIMEOUT_MS);
+            let response: Response;
+            try {
+                response = await fetch('/api/asr', { method: 'POST', body: form, signal: controller.signal });
+            } finally {
+                window.clearTimeout(timer);
             }
-            const transcript = data.text;
-            const done: ChatMessage = { ...voice, content: transcript, transcription: 'done' };
-            setMessages((current) => current.map((message) => (message === voice ? done : message)));
-            await streamTutor(transcript, [...base.slice(0, -1), done]);
+            const data = await response.json().catch(() => null) as {
+                text?: string;
+                message?: string;
+                code?: string;
+                details?: { upstreamStatus?: number; upstreamMessage?: string | null };
+            } | null;
+            if (!response.ok || !data?.text) {
+                // 后端把具体原因放在 message（code 固定为 BAD_REQUEST），所以优先读 message
+                const reason = response.status === 401
+                    ? 'UNAUTHORIZED'
+                    : (data?.message || data?.code || mapHttpReason(response.status));
+                const upstream = data?.details?.upstreamMessage ? ` | upstream: ${data.details.upstreamMessage}` : '';
+                setAsrDiag(`asr ${response.status} ${reason}${upstream}`);
+                throw new Error(reason);
+            }
+            const transcript = data.text.trim();
+            setAsrDiag(`asr ok ${wav.size} bytes ${(recorded.durationMs / 1000).toFixed(1)}s`);
+            const doneVoice: ChatMessage = { ...voice, content: transcript, transcription: 'done' };
+            setMessages((current) => current.map((message) => (message.id === id ? doneVoice : message)));
+            // 转写完成就不再算「识别中」，否则回答期间麦克风与发送会一直被禁用
+            setTranscribing(false);
+            const current = latestRef.current.messages;
+            const history = current.some((message) => message.id === id)
+                ? current.map((message) => (message.id === id ? doneVoice : message))
+                : [...current, doneVoice];
+            await streamTutor(transcript, history);
         } catch (err) {
-            setAsrError(err instanceof Error ? err.message : 'ASR_FAILED');
-            setMessages((current) => current.map((message) => (message === voice ? { ...message, transcription: 'failed' } : message)));
+            const code = isAbort(err) ? 'ASR_TIMEOUT' : (err instanceof Error ? err.message : 'ASR_FAILED');
+            setAsrError(code);
+            setMessages((current) => current.map((message) => (message.id === id ? { ...message, transcription: 'failed' } : message)));
         } finally {
             setTranscribing(false);
         }
-    }, [messages, streamTutor]);
+    }, [streamTutor]);
+
+    const finishRecording = useCallback(async () => {
+        // 到上限自动结束与手动点击可能同时发生：只允许走一次，避免同一段录音发两次
+        if (finishingRef.current) return;
+        finishingRef.current = true;
+        try {
+            const recorded = await recorderStop();
+            if (recorded) await sendVoice(recorded);
+        } finally {
+            finishingRef.current = false;
+        }
+    }, [recorderStop, sendVoice]);
+
+    // 录音到上限自动结束并发送，避免超过 ASR 的 120 秒限制
+    useEffect(() => {
+        if (!recorder.recording) return;
+        const timer = window.setTimeout(() => {
+            setVoiceNote(t.tutor.micErrors.tooLong);
+            void finishRecording();
+        }, MAX_RECORD_MS);
+        return () => window.clearTimeout(timer);
+    }, [recorder.recording, finishRecording, t.tutor.micErrors.tooLong]);
+
     /** 点一下开始录音，再点一下结束并作为语音消息发送 */
     const toggleMic = async () => {
-        if (streaming || transcribing) return;
+        if (streaming || transcribing || recorder.starting) return;
         setAsrError(null);
-        if (usingBrowserAsr) {
-            if (speech.listening) speech.stop();
-            else speech.start();
+        setVoiceNote(null);
+        if (recorder.recording) {
+            await finishRecording();
             return;
         }
-        if (!recorder.recording) {
-            // 同步创建/恢复 AudioContext：iOS 要求音频上下文在用户手势里激活
-            primeAudioContext();
-            await recorder.start();
-            return;
-        }
-        const recorded = await recorder.stop();
-        if (!recorded) return;
-        await sendVoice(recorded);
+        // 同步创建/恢复 AudioContext：iOS 要求音频上下文在用户手势里激活
+        primeAudioContext();
+        await recorderStart();
     };
 
     // 打开时从 IndexedDB 恢复本机会话
@@ -196,7 +302,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
             if (cancelled) return;
             loadedRef.current = true;
             if (record) {
-                setMessages(record.messages);
+                setMessages(record.messages.map((message) => ({ ...message, id: message.id ?? nextMessageId() })));
                 setMode(record.mode);
             } else {
                 setMessages([]);
@@ -208,7 +314,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
         };
     }, [open, errorItemId]);
 
-    // 记录最新内容，供防抖保存与关闭时保存使用
+    // 记录最新内容，供防抖保存、关闭时保存与异步流程读取
     useEffect(() => {
         latestRef.current = { mode, messages };
     }, [mode, messages]);
@@ -220,8 +326,8 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
             void saveTutorSession(
                 errorItemId,
                 latestRef.current.mode,
-                latestRef.current.messages.map(({ role, content, kind, durationMs, transcription }) => ({
-                    role, content, kind, durationMs, transcription,
+                latestRef.current.messages.map(({ id, role, content, kind, durationMs, transcription }) => ({
+                    id, role, content, kind, durationMs, transcription,
                 })),
             );
         }, 500);
@@ -234,8 +340,8 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
         void saveTutorSession(
             errorItemId,
             latestRef.current.mode,
-            latestRef.current.messages.map(({ role, content, kind, durationMs, transcription }) => ({
-                role, content, kind, durationMs, transcription,
+            latestRef.current.messages.map(({ id, role, content, kind, durationMs, transcription }) => ({
+                id, role, content, kind, durationMs, transcription,
             })),
         );
     }, [open, errorItemId]);
@@ -247,14 +353,28 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
 
     const send = useCallback(async () => {
         const text = input.trim();
-        if (!text || streaming) return;
+        if (!text || streamingRef.current || transcribing) return;
         setInput('');
-        const history: ChatMessage[] = [...messages, { role: 'user', content: text }];
+        const history: ChatMessage[] = [...latestRef.current.messages, { id: nextMessageId(), role: 'user', content: text }];
         setMessages(history);
         await streamTutor(text, history);
-    }, [messages, input, streaming, streamTutor]);
+    }, [input, transcribing, streamTutor]);
 
     if (!open) return null;
+
+    const micAvailable = recorder.supported;
+    const micActive = recorder.recording;
+    const micErrorText = (code: string | null) => {
+        if (!code) return null;
+        const table = t.tutor.micErrors as Record<string, string>;
+        // 后端用 ASR_BUSY / AUDIO_TOO_LARGE 这类大写码，录音用 no-data 这类小写码：去掉符号后统一比对
+        const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const key = Object.keys(table).find((name) => normalize(name) === normalize(code));
+        return key ? table[key] : table.unknown;
+    };
+    const asrErrorText = micErrorText(asrError);
+    const recorderErrorText = micErrorText(recorder.error);
+    const diagnostics = [recorder.diagnostics, asrDiag].filter(Boolean).join(' | ');
 
     return (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
@@ -297,7 +417,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                         </div>
                     )}
                     {messages.map((message, index) => (
-                        <div key={`${message.role}-${index}`} className={message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+                        <div key={message.id ?? `${message.role}-${index}`} className={message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
                             <div className={`max-w-[90%] rounded-lg px-3 py-2 text-sm ${
                                 message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'
                             }`}>
@@ -317,7 +437,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                                             {message.transcription === 'pending'
                                                 ? t.tutor.transcribing
                                                 : message.transcription === 'failed'
-                                                    ? t.tutor.micErrors.asrFailed
+                                                    ? asrErrorText ?? t.tutor.micErrors.asrFailed
                                                     : message.content}
                                         </p>
                                     </div>
@@ -352,7 +472,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                                 <Button
                                     type="button"
                                     variant={micActive ? 'default' : 'outline'}
-                                    disabled={streaming || transcribing}
+                                    disabled={streaming || transcribing || recorder.starting}
                                     title={t.tutor.holdToTalk}
                                     aria-label={t.tutor.holdToTalk}
                                     className="h-12 w-12 shrink-0 touch-none select-none rounded-full p-0"
@@ -362,42 +482,23 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                                 </Button>
                             ) : (
                                 <span className="text-xs text-muted-foreground">
-                                    {speech.error === 'insecure' || recorder.error === 'insecure'
-                                        ? t.tutor.micErrors.insecure
-                                        : t.tutor.micUnsupported}
+                                    {recorderErrorText ?? t.tutor.micUnsupported}
                                 </span>
                             )}
                         </div>
-                        <Button type="button" size="sm" onClick={() => void send()} disabled={streaming || !input.trim()}>
+                        <Button type="button" size="sm" onClick={() => void send()} disabled={streaming || transcribing || !input.trim()}>
                             {streaming ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Send className="mr-1 h-4 w-4" />}
                             {streaming ? t.tutor.thinking : t.tutor.send}
                         </Button>
                     </div>
-                    {micActive && !usingBrowserAsr && (
-                        <p className="mt-1 text-xs text-muted-foreground">{t.tutor.recording}</p>
-                    )}
+                    {micActive && <p className="mt-1 text-xs text-muted-foreground">{t.tutor.recording}</p>}
+                    {recorder.starting && <p className="mt-1 text-xs text-muted-foreground">{t.tutor.micStarting}</p>}
                     {transcribing && <p className="mt-1 text-xs text-muted-foreground">{t.tutor.transcribing}</p>}
-                    {asrError && (
-                        <p className="mt-1 text-xs text-destructive">
-                            {asrError === 'ASR_NOT_CONFIGURED'
-                                ? t.tutor.micErrors.asrUnconfigured
-                                : asrError === 'ASR_BUSY'
-                                    ? t.tutor.micErrors.asrBusy
-                                    : t.tutor.micErrors.asrFailed}
-                        </p>
-                    )}
-                    {!asrError && speech.supported && speech.error && speech.error !== 'no-speech' && speech.error !== 'aborted' && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            {t.tutor.micErrors[speech.error] ?? t.tutor.micErrors.unknown}
-                        </p>
-                    )}
-                    {recorder.error && (
-                        <p className="mt-1 text-xs text-destructive">
-                            {recorder.error === 'no-data' ? t.tutor.micErrors.noData : t.tutor.micErrors[recorder.error] ?? t.tutor.micErrors.unknown}
-                        </p>
-                    )}
-                    {recorder.diagnostics && (
-                        <p className="mt-1 break-all font-mono text-[10px] text-muted-foreground">{recorder.diagnostics}</p>
+                    {voiceNote && <p className="mt-1 text-xs text-muted-foreground">{voiceNote}</p>}
+                    {asrErrorText && <p className="mt-1 text-xs text-destructive">{asrErrorText}</p>}
+                    {recorderErrorText && micAvailable && <p className="mt-1 text-xs text-destructive">{recorderErrorText}</p>}
+                    {diagnostics && (
+                        <p className="mt-1 break-all font-mono text-[10px] text-muted-foreground">{diagnostics}</p>
                     )}
                 </div>
             </div>
