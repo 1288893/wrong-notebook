@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { encodeWavMono, getSharedAudioContext } from "@/lib/audio/wav-encode";
+import { encodeWavMono } from "@/lib/audio/wav-encode";
 
 export type AudioRecorderError = "insecure" | "unsupported" | "not-allowed" | "unknown";
 
@@ -16,14 +16,14 @@ function isSecureContext(): boolean {
  * 录音（PCM 直采，不用 MediaRecorder）。
  *
  * iOS Safari 上 MediaRecorder 与 AudioContext 混用会导致第二次录音
- * `ondataavailable` 不再触发（社区已多次复现），因此这里直接把麦克风流接到
- * ScriptProcessor 采集 PCM，停止时编码成 WAV 上传给 ASR，全程不碰 MediaRecorder，
- * 也不需要 decodeAudioData。
+ * `ondataavailable` 不再触发（社区多次复现）。这里直接采集 PCM，停止时编码成 WAV，
+ * 并且**每次录音使用独立的 AudioContext、用完关闭**，避免上一次的上下文影响下一次。
  */
 export function useAudioRecorder() {
     const [recording, setRecording] = useState(false);
     const [error, setError] = useState<AudioRecorderError | null>(null);
     const nodesRef = useRef<{
+        context: AudioContext;
         source: MediaStreamAudioSourceNode;
         processor: ScriptProcessorNode;
         stream: MediaStream;
@@ -42,12 +42,9 @@ export function useAudioRecorder() {
             return false;
         }
         try {
-            const context = getSharedAudioContext();
-            if (context.state === "suspended") {
-                await context.resume().catch(() => {
-                    // 恢复失败时继续尝试采集
-                });
-            }
+            const context = new AudioContext();
+            // iOS 要求音频上下文在用户手势中激活
+            if (context.state === "suspended") await context.resume();
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             const source = context.createMediaStreamSource(stream);
             // ScriptProcessor 虽已不推荐，但在 iOS Safari 上兼容性最好
@@ -58,7 +55,7 @@ export function useAudioRecorder() {
             };
             source.connect(processor);
             processor.connect(context.destination);
-            nodesRef.current = { source, processor, stream };
+            nodesRef.current = { context, source, processor, stream };
             setRecording(true);
             return true;
         } catch {
@@ -87,6 +84,11 @@ export function useAudioRecorder() {
         const total = chunksRef.current.reduce((sum, chunk) => sum + chunk.length, 0);
         const chunks = chunksRef.current;
         chunksRef.current = [];
+        const sampleRate = nodes.context.sampleRate;
+        void nodes.context.close().catch(() => {
+            // 关闭失败忽略
+        });
+
         if (!total) {
             resolve(null);
             return;
@@ -97,7 +99,6 @@ export function useAudioRecorder() {
             samples.set(chunk, offset);
             offset += chunk.length;
         }
-        const sampleRate = getSharedAudioContext().sampleRate;
         resolve(new Blob([encodeWavMono(samples, sampleRate)], { type: "audio/wav" }));
     }), []);
 

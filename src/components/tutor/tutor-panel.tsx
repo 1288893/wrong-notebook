@@ -54,7 +54,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
     /** 是否已经从 IndexedDB 读取过：避免首次挂载（open=false）把空会话写回去 */
     const loadedRef = useRef(false);
     const latestRef = useRef<{ mode: TutorMode; messages: TutorMessage[] }>({ mode: 'full', messages: [] });
-    const { speak, error: ttsError } = useTutorSpeech(language);
+    const { speak, stop: stopSpeaking, error: ttsError, playing: ttsPlaying } = useTutorSpeech(language);
     const speech = useSpeechRecognition(language, (text) => {
         setInput((current) => (current ? `${current} ${text}` : text));
     });
@@ -255,11 +255,11 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                                         <MarkdownRenderer content={message.content} />
                                         <button
                                             type="button"
-                                            className="mt-1 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                                            onClick={() => void speak(message.content)}
+                                            className={`mt-1 flex items-center gap-1 text-xs ${ttsPlaying ? 'text-primary font-medium' : 'text-muted-foreground hover:text-foreground'}`}
+                                            onClick={() => { if (ttsPlaying) stopSpeaking(); else void speak(message.content); }}
                                         >
-                                            <Volume2 className="h-3 w-3" />
-                                            {t.tutor.speak}
+                                            <Volume2 className={ttsPlaying ? 'h-3 w-3 animate-pulse text-primary' : 'h-3 w-3'} />
+                                            {ttsPlaying ? t.tutor.speaking : t.tutor.speak}
                                         </button>
                                     </>
                                 ) : message.role === 'assistant' ? (

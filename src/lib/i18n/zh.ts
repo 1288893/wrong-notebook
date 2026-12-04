@@ -155,6 +155,7 @@ export const zh = {
             send: "发送",
             thinking: "思考中…",
             speak: "朗读",
+            speaking: "朗读中…（点击停止）",
             speakInput: "语音输入",
             holdToTalk: "点一下开始录音，再点一下结束",
             listening: "正在听…",
