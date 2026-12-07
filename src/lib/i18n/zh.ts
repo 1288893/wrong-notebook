@@ -197,9 +197,9 @@ export const zh = {
             close: "关闭",
         },
         explain: {
-            action: "详细讲这一步",
-            title: "这一步详解",
-            loading: "正在讲解…",
+            action: "详细讲解选中内容",
+            title: "选中内容详解",
+            loading: "正在讲解选中内容…",
             failed: "讲解失败，请稍后再试",
             close: "关闭",
         },

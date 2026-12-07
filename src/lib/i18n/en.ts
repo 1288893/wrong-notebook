@@ -197,9 +197,9 @@ export const en = {
             close: "Close",
         },
         explain: {
-            action: "Explain this step",
-            title: "Step explanation",
-            loading: "Explaining…",
+            action: "Explain selected text",
+            title: "Selected text explained",
+            loading: "Explaining the selected text…",
             failed: "Failed to explain this step. Please try again.",
             close: "Close",
         },

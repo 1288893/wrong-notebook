@@ -29,6 +29,16 @@ describe('generateSolutionsRequest', () => {
         expect(request.system).toContain('不能以标注代替完整过程');
     });
 
+    it('先自动评级学段，并按对应学段标准写步骤', () => {
+        expect(request.system).toContain('【题目评级】');
+        expect(request.system).toContain('小学');
+        expect(request.system).toContain('初中');
+        expect(request.system).toContain('高中');
+        // 评级放在最前面，且只输出一次
+        expect(request.system).toContain('放在最前面');
+        expect(request.system).toContain('不要再重复评级');
+    });
+
     it('题目与知识范围通过 data 传入，不出现在系统提示词里', () => {
         expect(request.system).not.toContain('求 1+2+3 的值');
         expect(payload.data.questionText).toBe('求 1+2+3 的值');

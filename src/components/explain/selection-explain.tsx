@@ -178,15 +178,15 @@ export function SelectionExplainHost() {
         setDialog(null);
     };
 
-    const menuLeft = Math.max(90, Math.min(menu?.x ?? 0, viewport.width - 90));
-    const menuTop = Math.max(8, Math.min(menu?.y ?? 0, viewport.height - 60) - 46);
+    const menuLeft = Math.max(110, Math.min(menu?.x ?? 0, viewport.width - 110));
+    const menuTop = Math.max(8, Math.min(menu?.y ?? 0, viewport.height - 70) - 58);
 
     return (
         <>
             {menu && (
                 <button
                     type="button"
-                    className="fixed z-[60] -translate-x-1/2 rounded-full bg-primary px-3 py-2 text-xs font-medium text-primary-foreground shadow-lg"
+                    className="fixed z-[60] min-h-[44px] -translate-x-1/2 rounded-full bg-primary px-5 py-3 text-base font-medium text-primary-foreground shadow-lg"
                     style={{ left: menuLeft, top: menuTop }}
                     onMouseDown={(event) => event.preventDefault()}
                     onTouchStart={(event) => event.preventDefault()}
@@ -204,14 +204,14 @@ export function SelectionExplainHost() {
                     >
                         <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
                             <div className="min-w-0">
-                                <p className="font-semibold">{t.explain.title}</p>
-                                <p className="truncate text-xs text-muted-foreground">「{dialog.selectedText}」</p>
+                                <p className="text-base font-semibold">{t.explain.title}</p>
+                                <p className="truncate text-sm text-muted-foreground">「{dialog.selectedText}」</p>
                             </div>
                             <button type="button" className="text-muted-foreground hover:text-foreground" onClick={closeDialog} aria-label={t.explain.close}>
                                 <X className="h-5 w-5" />
                             </button>
                         </div>
-                        <div className="flex-1 overflow-y-auto px-4 py-3">
+                        <div className="flex-1 overflow-y-auto px-4 py-3 text-base">
                             {dialog.reply ? (
                                 <MarkdownRenderer content={dialog.reply} />
                             ) : dialog.loading ? (
