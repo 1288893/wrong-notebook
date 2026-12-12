@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { GithubIcon } from "@/components/icons/github-icon";
 import { AndroidAppSetting } from "@/components/settings/android-app-setting";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { PROJECT_REPO_URL } from "@/lib/constants/project";
+import { PROJECT_AUTHOR_NAME, PROJECT_AUTHOR_URL, PROJECT_REPO_URL } from "@/lib/constants/project";
 
 /** 关于：版本号、安卓 App 与项目链接 */
 export function AboutSettings() {
@@ -22,6 +22,7 @@ export function AboutSettings() {
 
     const links = [
         { href: PROJECT_REPO_URL, icon: GithubIcon, label: t.settings?.about?.github || "GitHub Repository" },
+        { href: PROJECT_AUTHOR_URL, icon: GithubIcon, label: t.settings?.about?.author || `作者 GitHub（${PROJECT_AUTHOR_NAME}）` },
         { href: `${PROJECT_REPO_URL}/releases`, icon: ScrollText, label: t.settings?.about?.releaseNotes || "Release Notes" },
         { href: `${PROJECT_REPO_URL}/issues`, icon: MessageSquareText, label: t.settings?.about?.feedback || "Feedback" },
     ];
@@ -55,7 +56,7 @@ export function AboutSettings() {
             </div>
 
             <p className="text-xs text-muted-foreground mt-8">
-                {t.settings?.about?.copyright || "© 2026 margrop · Based on wttwins/wrong-notebook · MIT License"}
+                {t.settings?.about?.copyright || `© 2026 ${PROJECT_AUTHOR_NAME} · Based on wttwins/wrong-notebook · MIT License`}
             </p>
         </div>
     );
