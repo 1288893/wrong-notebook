@@ -529,15 +529,15 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
     return (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
             <div
-                className="flex h-full w-full max-w-md flex-col border-l bg-background shadow-xl"
+                className="flex h-full w-full flex-col border-l bg-background shadow-xl sm:w-1/2 sm:max-w-none"
                 onClick={(event) => event.stopPropagation()}
             >
-                <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
-                    <div className="min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+                    <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold">{t.tutor.title}</p>
                         <p className="truncate text-xs text-muted-foreground">{t.tutor.scopeLabels[scope]}</p>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-1">
                         <Button
                             type="button"
                             size="sm"
