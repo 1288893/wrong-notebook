@@ -75,10 +75,10 @@ function mapHttpReason(status: number): string {
  */
 export function TutorPanel({ errorItemId, scope = 'question', contextText, open, onClose }: TutorPanelProps) {
     const { t, language } = useLanguage();
-    /** 每个标签各存一份会话，避免题目/解析/解法共用一个对话 */
-    const sessionKey = `${errorItemId}:${scope}`;
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [mode, setMode] = useState<TutorMode>('full');
+    /** 每个标签、每种讲法各存一份对话：完整讲解与思路引导互不共用 */
+    const sessionKey = `${errorItemId}:${scope}:${mode}`;
     const [input, setInput] = useState('');
     const [streaming, setStreaming] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -88,9 +88,21 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
     const [asrDiag, setAsrDiag] = useState('');
     /** 打开面板时的开场问题 */
     const [starters, setStarters] = useState<string[]>([]);
+    /** 正在整理当前对话 */
+    const [summarizing, setSummarizing] = useState(false);
+    /** 三种解法标签固定置顶的两个问题 */
+    const fixedSolutionStarters = [
+        '3 种解法的优势对比：为什么重点推荐第一种？',
+        '使用瞪眼法解这个题，会比重点推荐的方法更快速更简便吗？',
+    ];
+    const displayStarters = scope === 'solutions'
+        ? [...fixedSolutionStarters, ...starters.filter((question) => !fixedSolutionStarters.includes(question))].slice(0, 5)
+        : starters;
     const listRef = useRef<HTMLDivElement>(null);
     /** 是否已经从 IndexedDB 读取过：避免首次挂载（open=false）把空会话写回去 */
     const loadedRef = useRef(false);
+    /** 当前已加载的会话 key：切换标签/讲法时防止把旧内容写进新会话 */
+    const loadedKeyRef = useRef<string | null>(null);
     const latestRef = useRef<{ mode: TutorMode; messages: ChatMessage[] }>({ mode: 'full', messages: [] });
     const streamingRef = useRef(false);
     const streamAbortRef = useRef<AbortController | null>(null);
@@ -100,6 +112,45 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
     const recorderStart = recorder.start;
     const recorderStop = recorder.stop;
     const releaseRecorder = recorder.release;
+
+    /** 清空当前对话（当前标签 + 当前讲法） */
+    const clearChat = useCallback(async () => {
+        setMessages([]);
+        setError(null);
+        setInput('');
+        try {
+            await saveTutorSession(sessionKey, mode, []);
+        } catch {
+            // 清空本地缓存失败不影响界面
+        }
+    }, [sessionKey, mode]);
+
+    /** 把当前对话整理成结构化笔记，作为一条老师消息追加到对话里 */
+    const summarizeChat = useCallback(async () => {
+        if (summarizing) return;
+        const dialogue = latestRef.current.messages
+            .filter((message) => message.content?.trim())
+            .map((message) => `${message.role === 'user' ? '学生' : '老师'}：${message.content}`)
+            .join('\n');
+        if (!dialogue.trim()) return;
+        setSummarizing(true);
+        try {
+            const response = await fetch('/api/tutor/summarize', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ errorItemId, scope, conversation: dialogue, language }),
+            });
+            const data = await response.json().catch(() => null) as { summary?: string; message?: string } | null;
+            if (!response.ok || !data?.summary) {
+                throw new Error(data?.message || 'SUMMARIZE_FAILED');
+            }
+            setMessages((current) => [...current, { id: nextMessageId(), role: 'assistant', content: data.summary! }]);
+        } catch {
+            setError(t.tutor.boardFailed);
+        } finally {
+            setSummarizing(false);
+        }
+    }, [errorItemId, language, scope, summarizing, t.tutor.boardFailed]);
 
     // 关闭抽屉时释放麦克风，避免一直占用
     useEffect(() => {
@@ -341,20 +392,22 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
         await recorderStart();
     };
 
-    // 打开时从 IndexedDB 恢复本机会话
+    // 打开或切换标签/讲法时，从 IndexedDB 恢复对应会话
     useEffect(() => {
         if (!open) return;
         loadedRef.current = false;
+        loadedKeyRef.current = null;
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- 切换会话时先清空，避免显示上一个讲法的内容
+        setMessages([]);
         let cancelled = false;
         void loadTutorSession(sessionKey).then((record) => {
             if (cancelled) return;
             loadedRef.current = true;
+            loadedKeyRef.current = sessionKey;
             if (record) {
                 setMessages(record.messages.map((message) => ({ ...message, id: message.id ?? nextMessageId() })));
-                setMode(record.mode);
             } else {
                 setMessages([]);
-                setMode('full');
             }
         });
         return () => {
@@ -402,6 +455,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
     // 对话变化时防抖写入 IndexedDB，避免每个 delta 都写一次（audioUrl 是临时 blob，不写入）
     useEffect(() => {
         if (!open) return;
+        if (loadedKeyRef.current !== sessionKey) return;
         const timer = window.setTimeout(() => {
             void saveTutorSession(
                 sessionKey,
@@ -417,6 +471,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
     // 关闭抽屉时立即保存一次，避免最后半秒的内容丢失
     useEffect(() => {
         if (open || !loadedRef.current) return;
+        if (loadedKeyRef.current !== sessionKey) return;
         void saveTutorSession(
             sessionKey,
             latestRef.current.mode,
@@ -484,6 +539,18 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
                         >
                             {t.tutor.modeHint}
                         </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void summarizeChat()}
+                            disabled={summarizing || messages.length === 0}
+                        >
+                            {summarizing ? t.tutor.boardSummarizing : t.tutor.boardSummarize}
+                        </Button>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => void clearChat()} disabled={messages.length === 0}>
+                            {t.tutor.boardClear}
+                        </Button>
                         <Button type="button" size="sm" variant="ghost" onClick={onClose} aria-label={t.tutor.close}>
                             <X className="h-4 w-4" />
                         </Button>
@@ -547,11 +614,11 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
                 </div>
 
                 <div className="border-t p-3">
-                    {starters.length > 0 && messages.length === 0 && (
+                    {displayStarters.length > 0 && messages.length === 0 && (
                         <div className="mb-2">
                             <p className="mb-1 text-xs text-muted-foreground">{t.tutor.suggestHint}</p>
                             <div className="flex flex-wrap gap-1.5">
-                                {starters.map((question) => (
+                                {displayStarters.map((question) => (
                                     <button
                                         key={question}
                                         type="button"

@@ -14,6 +14,8 @@ export function generateSuggestQuestionsPrompt(language: 'zh' | 'en'): string {
 
 【两种场景】
 - data.kind = "starters"：学生刚打开这个标签，还不知道怎么提问。给出 3 个针对这道题、这个标签内容的具体问题，覆盖：考点/关键一步/易错点。
+  若 data.scope = "question"：这 3 个问题必须是三种**不同的入手思路**（例如数形结合、构造或整体代换、特殊值试探、按定义直接推导等），
+  每条以「能不能用……入手？」的形式，方向各不相同，不要都问「这题怎么做」。
 - data.kind = "followups"：学生刚看完老师的一段回答（data.lastAnswer）。给出 3 个最可能继续追问的问题：可能是回答里的疑难点、重点步骤，或相关知识点扩展。
 
 【要求】

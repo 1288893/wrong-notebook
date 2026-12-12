@@ -13,6 +13,7 @@ import { PracticeResultCard } from "@/components/practice-result-card";
 import { SolutionMethods } from "@/components/solution-methods";
 import { Explainable } from "@/components/explain/explainable";
 import { RatingBadge } from "@/components/rating-badge";
+import { VoiceInputButton } from "@/components/voice-input-button";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePracticeQuestionSession } from "@/lib/hooks/use-practice-question-session";
 
@@ -73,13 +74,19 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
                     <CardTitle className="text-blue-600">{t.app.yourAnswer || "Your Answer"}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <Input
-                        placeholder={t.app.answerPlaceholder || "Enter your answer..."}
-                        value={session.userAnswer}
-                        onChange={(event) => session.setUserAnswer(event.target.value)}
-                        disabled={session.isSubmitted}
-                        className="text-lg"
-                    />
+                    <div className="flex items-center gap-2">
+                        <Input
+                            placeholder={t.app.answerPlaceholder || "Enter your answer..."}
+                            value={session.userAnswer}
+                            onChange={(event) => session.setUserAnswer(event.target.value)}
+                            disabled={session.isSubmitted}
+                            className="flex-1 text-lg"
+                        />
+                        <VoiceInputButton
+                            onText={(text) => session.setUserAnswer(session.userAnswer ? `${session.userAnswer} ${text}` : text)}
+                            disabled={session.isSubmitted}
+                        />
+                    </div>
                     <Textarea
                         placeholder={t.app.notesPlaceholder || "Record your thinking process (optional)..."}
                         value={session.notes}

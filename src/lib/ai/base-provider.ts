@@ -1,10 +1,10 @@
 import "server-only";
 
-import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult, TutorReplyInput, ExplainStepInput, TutorSuggestInput } from "./types";
+import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult, TutorReplyInput, ExplainStepInput, TutorSuggestInput, BoardSummaryInput } from "./types";
 import type { LatexFixInput, LatexFixResult } from './latex-fix';
 import type { QuestionSplitInput, QuestionSplitResult } from './question-split';
 import type { TextFixInput, TextFixResult } from './text-fix';
-import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest, generateTutorRequest, generateExplainStepRequest, generateSuggestQuestionsRequest } from './prompt-requests';
+import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest, generateTutorRequest, generateExplainStepRequest, generateSuggestQuestionsRequest, generateBoardSummaryRequest } from './prompt-requests';
 import { parseNarration, sanitizeSvgAnimation } from '../svg-animation';
 import type { NarrationSegment } from '../svg-animation';
 import { parseLatexFix } from './latex-fix';
@@ -364,8 +364,22 @@ export abstract class BaseAIProvider implements AIService {
     }
 
     /**
-     * 生成 3 个引导问题（开场或回答后的追问），只返回问题文本。
+     * 把白板上的草稿整理成结构化笔记。
      */
+    async summarizeBoard(input: BoardSummaryInput): Promise<string> {
+        const prompt = generateBoardSummaryRequest(input);
+        logger.info({ provider: this.providerName, scope: input.scope, conversationLength: input.conversation.length }, 'Board Summary Request');
+        try {
+            const text = await this.run({ task: 'reanswer', system: prompt.system, user: prompt.user });
+            const summary = text.trim();
+            if (!summary) throw new Error('AI_EMPTY_BOARD_SUMMARY');
+            return summary;
+        } catch (error) {
+            logger.error({ error, stack: error instanceof Error ? error.stack : undefined }, 'Error during board summary');
+            this.handleError(error);
+            throw error;
+        }
+    }
     async suggestTutorQuestions(input: TutorSuggestInput): Promise<string[]> {
         const prompt = generateSuggestQuestionsRequest(input);
         logger.info({ provider: this.providerName, scope: input.scope, kind: input.kind }, 'Suggest Questions Request');

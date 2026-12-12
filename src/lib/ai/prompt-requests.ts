@@ -6,11 +6,11 @@ import {
     generateGeogebraPrompt, generateMasteryPrompt, generateGradingPrompt,
     generateTagSuggestPrompt, generateFigurePrompt, generateFigureFixPrompt, generateFigureReviewPrompt, generateSvgAnimationPrompt,
     generateSvgNarrationPrompt, generateLatexFixPrompt, generateGradeRecognitionPrompt, generateQuestionSplitPrompt,
-    generateTextFixPrompt, generateSolutionsPrompt, generateTutorPrompt, generateExplainStepPrompt, TUTOR_SCOPE_RULES, generateSuggestQuestionsPrompt,
+    generateTextFixPrompt, generateSolutionsPrompt, generateTutorPrompt, generateExplainStepPrompt, TUTOR_SCOPE_RULES, generateSuggestQuestionsPrompt, generateBoardSummaryPrompt,
     SVG_ANIMATION_REQUEST, SVG_NARRATION_REQUEST,
 } from './prompts';
 import type { FigureCanvas, PromptOptions, PromptRequest, LatexFixField } from './prompts';
-import type { AnswerGradingInput, GradeLevel, MasteryEvaluationInput, TagSuggestionInput, TutorReplyInput, ExplainStepInput, TutorSuggestInput } from './types';
+import type { AnswerGradingInput, GradeLevel, MasteryEvaluationInput, TagSuggestionInput, TutorReplyInput, ExplainStepInput, TutorSuggestInput, BoardSummaryInput } from './types';
 import type { LatexFixInput } from './latex-fix';
 import type { QuestionSplitInput } from './question-split';
 import { splitImagePages } from './question-split';
@@ -245,6 +245,20 @@ export function generateTutorRequest(input: TutorReplyInput): PromptRequest {
             message: input.message,
         },
         '请按系统规则回答学生这一轮的话，只输出回答正文。',
+    );
+}
+
+/** 「整理白板」：把草稿整理成结构化笔记 */
+export function generateBoardSummaryRequest(input: BoardSummaryInput): PromptRequest {
+    return createPromptRequest(
+        generateBoardSummaryPrompt(input.language),
+        {
+            conversation: input.conversation,
+            questionText: input.questionText,
+            scope: input.scope,
+            gradeSemester: safeGrade(input.gradeSemester),
+        },
+        '请按系统规则整理 data.conversation，输出 Markdown。',
     );
 }
 

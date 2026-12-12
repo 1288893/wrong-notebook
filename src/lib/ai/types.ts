@@ -73,6 +73,16 @@ export interface TutorSuggestInput {
     gradeSemester?: string | null;
 }
 
+/** 「整理对话」输入：把当前老师讲解的对话整理成结构化笔记 */
+export interface BoardSummaryInput {
+    language: 'zh' | 'en';
+    /** 对话全文（「学生：…」「老师：…」逐行） */
+    conversation: string;
+    questionText: string;
+    scope: TutorScope;
+    gradeSemester?: string | null;
+}
+
 /** 「针对选中的这一步详细讲」的输入：题目上下文 + 选中片段 */
 export interface ExplainStepInput {
     language: 'zh' | 'en';
@@ -181,6 +191,8 @@ export interface AIService {
     explainStep(input: ExplainStepInput): Promise<string>;
     /** 生成 3 个引导问题（开场或追问） */
     suggestTutorQuestions(input: TutorSuggestInput): Promise<string[]>;
+    /** 把白板上的草稿整理成结构化笔记 */
+    summarizeBoard(input: BoardSummaryInput): Promise<string>;
     analyzeForGeogebra(questionText: string, answerText: string, analysis: string, previousErrors?: string): Promise<GeogebraAnalysisResult>;
     /** 只修复各字段中的 LaTeX 语法，返回 AI 修复后的字段内容 */
     fixLatex(input: LatexFixInput): Promise<LatexFixResult>;

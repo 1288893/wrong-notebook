@@ -24,6 +24,7 @@ import { PracticeQuestionDetailView } from "@/components/practice/practice-quest
 import { SolutionMethods } from "@/components/solution-methods";
 import { Explainable } from "@/components/explain/explainable";
 import { RatingBadge } from "@/components/rating-badge";
+import { VoiceInputButton } from "@/components/voice-input-button";
 
 export const dynamic = 'force-dynamic';
 
@@ -108,13 +109,19 @@ function PracticeContent() {
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            <Input
-                                placeholder={t.app.answerPlaceholder || "Enter your answer..."}
-                                value={session.userAnswer}
-                                onChange={(e) => session.setUserAnswer(e.target.value)}
-                                disabled={session.isSubmitted}
-                                className="text-lg"
-                            />
+                            <div className="flex items-center gap-2">
+                                <Input
+                                    placeholder={t.app.answerPlaceholder || "Enter your answer..."}
+                                    value={session.userAnswer}
+                                    onChange={(e) => session.setUserAnswer(e.target.value)}
+                                    disabled={session.isSubmitted}
+                                    className="flex-1 text-lg"
+                                />
+                                <VoiceInputButton
+                                    onText={(text) => session.setUserAnswer(session.userAnswer ? `${session.userAnswer} ${text}` : text)}
+                                    disabled={session.isSubmitted}
+                                />
+                            </div>
                             <Textarea
                                 placeholder={t.app.notesPlaceholder || "Record your thinking process (optional)..."}
                                 value={session.notes}
