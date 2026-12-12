@@ -49,7 +49,7 @@ export default function ErrorDetailPage() {
     // 放大查看的图片地址，为空时不显示查看器
     const [viewerImageUrl, setViewerImageUrl] = useState<string | null>(null);
     const [showReferenceImage, setShowReferenceImage] = useState(false);
-    const [tutorOpen, setTutorOpen] = useState(false);
+    const [tutor, setTutor] = useState<{ scope: 'question' | 'answer' | 'analysis' | 'solutions'; contextText?: string } | null>(null);
     const [educationStage, setEducationStage] = useState<string | undefined>(undefined);
     // GeoGebra 动态演示默认关闭，用户在设置中开启后才显示
     const [geogebraEnabled, setGeogebraEnabled] = useState(false);
@@ -179,7 +179,20 @@ export default function ErrorDetailPage() {
                 </div>
 
                 <Explainable context={{ errorItemId: item.id }} className="space-y-6">
-                <QuestionCard item={item} educationStage={educationStage} saveFields={saveFields} onUpdate={updateItem} reload={reload} onEnlarge={setViewerImageUrl} />
+                <QuestionCard
+                    item={item}
+                    educationStage={educationStage}
+                    saveFields={saveFields}
+                    onUpdate={updateItem}
+                    reload={reload}
+                    onEnlarge={setViewerImageUrl}
+                    headerActions={
+                        <Button type="button" size="sm" variant="ghost" onClick={() => setTutor({ scope: 'question' })}>
+                            <MessageCircle className="mr-1 h-4 w-4" />
+                            {t.tutor.title}
+                        </Button>
+                    }
+                />
 
                 <MasteryPanel errorItemId={item.id} onMasteryStatusChange={setMasteryStatus} />
 
@@ -196,7 +209,7 @@ export default function ErrorDetailPage() {
                         contentClassName="font-semibold"
                         headerActions={
                             <div className="flex items-center gap-1">
-                                <Button type="button" size="sm" variant="ghost" onClick={() => setTutorOpen(true)}>
+                                <Button type="button" size="sm" variant="ghost" onClick={() => setTutor({ scope: 'answer' })}>
                                     <MessageCircle className="mr-1 h-4 w-4" />
                                     {t.tutor.title}
                                 </Button>
@@ -214,7 +227,12 @@ export default function ErrorDetailPage() {
                 </div>
 
                 <div className="grid gap-6 lg:grid-cols-2">
-                    <SolutionMethods source="error-item" id={item.id} questionText={item.questionText}>
+                    <SolutionMethods
+                        source="error-item"
+                        id={item.id}
+                        questionText={item.questionText}
+                        onTeacherExplain={(methods) => setTutor({ scope: 'solutions', contextText: methods })}
+                    >
                         <MarkdownFieldCard
                             title={t.detail.analysis}
                             value={item.analysis}
@@ -222,7 +240,14 @@ export default function ErrorDetailPage() {
                             logLabel="analysis"
                             rows={12}
                             placeholder="Enter analysis..."
-                            headerActions={<RatingBadge gradeSemester={item.gradeSemester} stars={item.difficultyStars} />}
+                            headerActions={
+                                <div className="flex items-center gap-1">
+                                    <RatingBadge gradeSemester={item.gradeSemester} stars={item.difficultyStars} />
+                                    <Button type="button" size="sm" variant="ghost" onClick={() => setTutor({ scope: 'analysis', contextText: item.analysis ?? undefined })}>
+                                        {t.tutor.title}
+                                    </Button>
+                                </div>
+                            }
                         />
                     </SolutionMethods>
                     <MarkdownFieldCard
@@ -255,7 +280,7 @@ export default function ErrorDetailPage() {
                 </div>
             </div>
 
-            <TutorPanel errorItemId={item.id} open={tutorOpen} onClose={() => setTutorOpen(false)} />
+            <TutorPanel errorItemId={item.id} scope={tutor?.scope ?? 'question'} contextText={tutor?.contextText} open={!!tutor} onClose={() => setTutor(null)} />
             <ImageViewer src={viewerImageUrl} onClose={() => setViewerImageUrl(null)} />
         </main>
     );

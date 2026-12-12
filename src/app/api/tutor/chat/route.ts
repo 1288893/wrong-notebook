@@ -22,6 +22,10 @@ const historyItemSchema = z.object({
 const bodySchema = z.object({
     errorItemId: z.string().min(1),
     mode: z.enum(['full', 'hint']),
+    /** 学生从哪个标签点进来：题目 / 参考答案 / 解析 / 三种解题方法 */
+    scope: z.enum(['question', 'answer', 'analysis', 'solutions']).optional(),
+    /** 当前标签的正文（解析或三种解法全文），用于让老师按这段内容讲 */
+    contextText: z.string().max(40000).optional(),
     message: z.string().trim().min(1).max(4000),
     history: z.array(historyItemSchema).max(40).optional(),
     language: z.enum(['zh', 'en']).optional(),
@@ -148,10 +152,11 @@ async function handlePost(req: Request, { user }: AuthenticatedContext) {
                 send('status', { stage: 'thinking' });
                 const input: TutorReplyInput = {
                     mode: body.mode,
+                    scope: body.scope ?? 'question',
                     language,
                     questionText,
                     answerText: item.answerText,
-                    analysis: item.analysis,
+                    analysis: body.contextText ?? item.analysis,
                     subject,
                     gradeSemester: item.gradeSemester,
                     questionType: item.questionType,

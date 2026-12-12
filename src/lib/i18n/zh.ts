@@ -145,8 +145,14 @@ export const zh = {
             failed: "生成失败，请稍后重试",
         },
         tutor: {
-            title: "讲题模式",
+            title: "老师讲解",
             subtitle: "针对这道题，随时问我",
+            scopeLabels: {
+                question: "正在讲解题目",
+                answer: "正在讲解参考答案",
+                analysis: "正在讲解解析",
+                solutions: "正在讲解解题方法",
+            },
             modeFull: "完整讲解",
             modeHint: "思路引导",
             fullIntro: "我会把考点、思路、完整步骤和易错点一次讲完。中途可以问「这一步为什么」。",

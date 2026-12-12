@@ -3,6 +3,30 @@ import { generateFieldLanguageInstruction, LATEX_RULES } from './shared';
 /** 讲题模式的两种讲法 */
 export type TutorMode = 'full' | 'hint';
 
+/** 本轮讲解范围，决定提示词侧重（题目 / 参考答案 / 解析 / 三种解题方法） */
+export type TutorScope = 'question' | 'answer' | 'analysis' | 'solutions';
+
+/**
+ * 不同入口的讲解范围。学生从哪个标签点进「老师讲解」，就主要讲那个标签的内容，
+ * 而不是每处都统一从头讲整道题。
+ */
+export const TUTOR_SCOPE_RULES: Record<TutorScope, string> = {
+  question: `【本轮讲解范围：题目】
+学生正在看题目。围绕 data.questionText 讲：这道题考什么（考点）、解题思路、完整步骤、易错点，以及涉及的相关知识点。
+可以覆盖整道题；如果学生追问某一步，再聚焦到那一步。`,
+  answer: `【本轮讲解范围：参考答案】
+学生正在看参考答案。围绕 data.referenceAnswer 讲：答案是怎么得到的、关键步骤与依据、为什么最终是这个结果。
+必要时对照题目条件说明，但不要从头复述整道题。`,
+  analysis: `【本轮讲解范围：解析】
+学生正在看解析。以 data.referenceAnalysis 为准，重点讲清楚解析里每一步的前因后果：
+这一步依据什么条件、为什么这么写、写完之后推出什么、下一步怎么接上。
+不要重讲整道题，也不要另起一种解法；学生问哪一步就细讲哪一步。`,
+  solutions: `【本轮讲解范围：三种解题方法】
+学生正在看「生成 3 种解题方法」的内容（在 data.referenceAnalysis 中）。学生想弄清楚某一种方法里某一步是怎么回事。
+要求：先定位是【重点推荐方法】/【一般方法】/【基本方法】中的哪一种、第几步，然后讲清这一步为什么这么做、依据是什么、前后如何衔接、
+如果想不到该怎么切入、这一步容易错在哪。不要重讲全部三种方法，也不要把其他方法的步骤混进来。`,
+};
+
 /**
  * 讲题模式的系统提示词。
  *

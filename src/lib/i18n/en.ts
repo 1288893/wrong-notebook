@@ -145,8 +145,14 @@ export const en = {
             failed: "Failed to generate. Please try again.",
         },
         tutor: {
-            title: "Tutor mode",
+            title: "Teacher explain",
             subtitle: "Ask me anything about this question",
+            scopeLabels: {
+                question: "Explaining the question",
+                answer: "Explaining the reference answer",
+                analysis: "Explaining the analysis",
+                solutions: "Explaining the solution methods",
+            },
             modeFull: "Full explanation",
             modeHint: "Guided hints",
             fullIntro: "I will explain the key idea, the full steps and common mistakes in one go. Ask \"why this step\" anytime.",

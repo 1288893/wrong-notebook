@@ -38,7 +38,13 @@ export interface SolutionsResult {
 }
 
 /** 讲题模式的一轮输入：题目上下文 + 历史 + 学生这一轮的话 */
-export interface TutorReplyInput {    /** full = 完整讲解；hint = 只给提示不给答案 */
+/** 老师讲解的范围：题目 / 参考答案 / 解析 / 三种解题方法 */
+export type TutorScope = 'question' | 'answer' | 'analysis' | 'solutions';
+
+export interface TutorReplyInput {
+    /** 本轮讲解范围，决定提示词侧重 */
+    scope: TutorScope;
+    /** full = 完整讲解；hint = 只给提示不给答案 */
     mode: 'full' | 'hint';
     language: 'zh' | 'en';
     questionText: string;

@@ -28,6 +28,8 @@ interface SolutionMethodsProps {
     analysis?: string | null;
     /** 原有解析内容；生成三种解法后由结果覆盖显示 */
     children: ReactNode;
+    /** 提供时在解法上方显示「老师讲解」，把当前解法全文交给讲解面板 */
+    onTeacherExplain?: (methods: string) => void;
 }
 
 /**
@@ -37,7 +39,7 @@ interface SolutionMethodsProps {
  * 结果直接覆盖原解析展示，可一键返回原解析。
  * 生成结果缓存在本机：返回后可以再次打开查看，不会重复调用 AI。
  */
-export function SolutionMethods({ source, id, errorItemId, questionText, answerText, analysis, children }: SolutionMethodsProps) {
+export function SolutionMethods({ source, id, errorItemId, questionText, answerText, analysis, children, onTeacherExplain }: SolutionMethodsProps) {
     const { t, language } = useLanguage();
     // 当前展示的解法；null 表示显示原解析
     const [methods, setMethods] = useState<string | null>(null);
@@ -86,6 +88,11 @@ export function SolutionMethods({ source, id, errorItemId, questionText, answerT
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <h4 className="text-sm font-semibold">{t.solutionMethods.title}</h4>
                     <div className="flex items-center gap-1">
+                        {onTeacherExplain && (
+                            <Button variant="ghost" size="sm" onClick={() => onTeacherExplain(methods)}>
+                                {t.tutor.title}
+                            </Button>
+                        )}
                         <Button variant="ghost" size="sm" onClick={() => void generate()} disabled={loading}>
                             {loading ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
                             {loading ? t.solutionMethods.running : t.solutionMethods.regenerate}

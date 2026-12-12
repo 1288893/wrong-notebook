@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { MarkdownEditor } from "@/components/markdown-editor";
 import { PinyinToolbar } from "@/components/pinyin-toolbar";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
@@ -26,10 +27,12 @@ interface QuestionCardProps {
     onUpdate: UpdateErrorItem;
     reload: () => Promise<void>;
     onEnlarge: (src: string) => void;
+    /** 标题右侧额外按钮（如「老师讲解」） */
+    headerActions?: ReactNode;
 }
 
 /** 题目卡片：题干与配图、知识点标签、题目信息和原图 */
-export function QuestionCard({ item, educationStage, saveFields, onUpdate, reload, onEnlarge }: QuestionCardProps) {
+export function QuestionCard({ item, educationStage, saveFields, onUpdate, reload, onEnlarge, headerActions }: QuestionCardProps) {
     const { t } = useLanguage();
     const [showImage, setShowImage] = useState(false);
     const question = useEditableField({
@@ -41,7 +44,7 @@ export function QuestionCard({ item, educationStage, saveFields, onUpdate, reloa
 
     return (
         <Card>
-            <CardHeader><SectionHeader title={<CardTitle>{t.detail.question}</CardTitle>} actions={!question.editing && <EditButton onClick={question.start} ariaLabel={`${t.common?.edit || "Edit"} ${t.detail.question}`} />} /></CardHeader>
+            <CardHeader><SectionHeader title={<CardTitle>{t.detail.question}</CardTitle>} actions={!question.editing && <div className="flex items-center gap-1">{headerActions}<EditButton onClick={question.start} ariaLabel={`${t.common?.edit || "Edit"} ${t.detail.question}`} /></div>} /></CardHeader>
             <CardContent className="space-y-4">
                 {question.editing ? (
                     <div className="space-y-3">

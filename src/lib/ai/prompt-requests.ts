@@ -6,7 +6,7 @@ import {
     generateGeogebraPrompt, generateMasteryPrompt, generateGradingPrompt,
     generateTagSuggestPrompt, generateFigurePrompt, generateFigureFixPrompt, generateFigureReviewPrompt, generateSvgAnimationPrompt,
     generateSvgNarrationPrompt, generateLatexFixPrompt, generateGradeRecognitionPrompt, generateQuestionSplitPrompt,
-    generateTextFixPrompt, generateSolutionsPrompt, generateTutorPrompt, generateExplainStepPrompt,
+    generateTextFixPrompt, generateSolutionsPrompt, generateTutorPrompt, generateExplainStepPrompt, TUTOR_SCOPE_RULES,
     SVG_ANIMATION_REQUEST, SVG_NARRATION_REQUEST,
 } from './prompts';
 import type { FigureCanvas, PromptOptions, PromptRequest, LatexFixField } from './prompts';
@@ -227,11 +227,13 @@ export function generateTextFixRequest(input: TextFixInput): PromptRequest {
     );
 }
 
-/** 讲题模式的一轮请求：题目、历史与这句话都放在 data 里 */export function generateTutorRequest(input: TutorReplyInput): PromptRequest {
+/** 讲题模式的一轮请求：题目、历史与这句话都放在 data 里 */
+export function generateTutorRequest(input: TutorReplyInput): PromptRequest {
     return createPromptRequest(
-        generateTutorPrompt(input.language),
+        `${generateTutorPrompt(input.language)}\n\n${TUTOR_SCOPE_RULES[input.scope]}`,
         {
             mode: input.mode,
+            scope: input.scope,
             questionText: input.questionText,
             ...(input.answerText ? { referenceAnswer: input.answerText } : {}),
             ...(input.analysis ? { referenceAnalysis: input.analysis } : {}),

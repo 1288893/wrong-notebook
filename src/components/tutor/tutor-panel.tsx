@@ -15,6 +15,10 @@ import type { TutorMessage, TutorMode } from "@/lib/tutor/session-store";
 
 interface TutorPanelProps {
     errorItemId: string;
+    /** 从哪个标签进入：题目 / 参考答案 / 解析 / 三种解题方法 */
+    scope?: 'question' | 'answer' | 'analysis' | 'solutions';
+    /** 当前标签的正文（解析或三种解法全文） */
+    contextText?: string;
     open: boolean;
     onClose: () => void;
 }
@@ -69,8 +73,10 @@ function mapHttpReason(status: number): string {
  * - 语音输入只有一条路：录音（MediaRecorder）→ /api/asr（DeepSeek）→ 自动发送。
  *   不再使用浏览器自带识别：它在 iOS 第三方浏览器上「对象存在但不工作」，且国内网络常不可用
  */
-export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
+export function TutorPanel({ errorItemId, scope = 'question', contextText, open, onClose }: TutorPanelProps) {
     const { t, language } = useLanguage();
+    /** 每个标签各存一份会话，避免题目/解析/解法共用一个对话 */
+    const sessionKey = `${errorItemId}:${scope}`;
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [mode, setMode] = useState<TutorMode>('full');
     const [input, setInput] = useState('');
@@ -131,6 +137,8 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     errorItemId,
+                    scope,
+                    ...(contextText ? { contextText } : {}),
                     mode: latestRef.current.mode,
                     message: text,
                     language,
@@ -187,7 +195,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
             streamingRef.current = false;
             setStreaming(false);
         }
-    }, [errorItemId, language, t.tutor.failed, t.tutor.quota]);
+    }, [errorItemId, scope, contextText, language, t.tutor.failed, t.tutor.quota]);
 
     /** 语音消息：先显示语音气泡，再后台识别，识别完自动发给老师 */
     const sendVoice = useCallback(async (recorded: RecordedAudio) => {
@@ -299,7 +307,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
         if (!open) return;
         loadedRef.current = false;
         let cancelled = false;
-        void loadTutorSession(errorItemId).then((record) => {
+        void loadTutorSession(sessionKey).then((record) => {
             if (cancelled) return;
             loadedRef.current = true;
             if (record) {
@@ -313,7 +321,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
         return () => {
             cancelled = true;
         };
-    }, [open, errorItemId]);
+    }, [open, sessionKey]);
 
     // 记录最新内容，供防抖保存、关闭时保存与异步流程读取
     useEffect(() => {
@@ -325,7 +333,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
         if (!open) return;
         const timer = window.setTimeout(() => {
             void saveTutorSession(
-                errorItemId,
+                sessionKey,
                 latestRef.current.mode,
                 latestRef.current.messages.map(({ id, role, content, kind, durationMs, transcription }) => ({
                     id, role, content, kind, durationMs, transcription,
@@ -333,19 +341,19 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
             );
         }, 500);
         return () => window.clearTimeout(timer);
-    }, [messages, mode, open, errorItemId]);
+    }, [messages, mode, open, sessionKey]);
 
     // 关闭抽屉时立即保存一次，避免最后半秒的内容丢失
     useEffect(() => {
         if (open || !loadedRef.current) return;
         void saveTutorSession(
-            errorItemId,
+            sessionKey,
             latestRef.current.mode,
             latestRef.current.messages.map(({ id, role, content, kind, durationMs, transcription }) => ({
                 id, role, content, kind, durationMs, transcription,
             })),
         );
-    }, [open, errorItemId]);
+    }, [open, sessionKey]);
 
     // 新消息滚到底部
     useEffect(() => {
@@ -386,7 +394,7 @@ export function TutorPanel({ errorItemId, open, onClose }: TutorPanelProps) {
                 <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
                     <div className="min-w-0">
                         <p className="truncate font-semibold">{t.tutor.title}</p>
-                        <p className="truncate text-xs text-muted-foreground">{t.tutor.subtitle}</p>
+                        <p className="truncate text-xs text-muted-foreground">{t.tutor.scopeLabels[scope]}</p>
                     </div>
                     <div className="flex items-center gap-1">
                         <Button
