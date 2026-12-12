@@ -768,6 +768,9 @@ export const zh = {
             hideAnswer: "隐藏答案",
             correctAnswer: "参考答案",
             detailedAnalysis: "详细解析",
+            voiceAnswer: "语音作答",
+            voiceRecorded: "已录制语音，提交即判题",
+            voiceClear: "取消语音",
             referenceDiagram: "参考图形",
             invalidRequest: "无效请求",
             errors: {

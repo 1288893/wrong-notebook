@@ -768,6 +768,9 @@ export const en = {
             hideAnswer: "Hide Answer",
             correctAnswer: "Correct Answer",
             detailedAnalysis: "Detailed Analysis",
+            voiceAnswer: "Voice answer",
+            voiceRecorded: "Voice recorded — submit to grade",
+            voiceClear: "Remove voice",
             referenceDiagram: "Reference Diagram",
             invalidRequest: "Invalid Request",
             errors: {

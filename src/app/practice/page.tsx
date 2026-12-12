@@ -25,6 +25,7 @@ import { SolutionMethods } from "@/components/solution-methods";
 import { Explainable } from "@/components/explain/explainable";
 import { RatingBadge } from "@/components/rating-badge";
 import { VoiceInputButton } from "@/components/voice-input-button";
+import { VoiceAnswerRecorder } from "@/components/voice-answer-recorder";
 
 export const dynamic = 'force-dynamic';
 
@@ -121,6 +122,12 @@ function PracticeContent() {
                                     onText={(text) => session.setUserAnswer(session.userAnswer ? `${session.userAnswer} ${text}` : text)}
                                     disabled={session.isSubmitted}
                                 />
+                                <VoiceAnswerRecorder
+                                    recorded={!!session.voiceBlob}
+                                    onRecorded={session.setVoiceBlob}
+                                    onClear={() => session.setVoiceBlob(null)}
+                                    disabled={session.isSubmitted}
+                                />
                             </div>
                             <Textarea
                                 placeholder={t.app.notesPlaceholder || "Record your thinking process (optional)..."}
@@ -139,7 +146,7 @@ function PracticeContent() {
                         gradeFailed={session.gradeFailed}
                         gradeReason={session.gradeReason}
                         notes={session.notes}
-                        canSubmit={!!session.userAnswer.trim()}
+                        canSubmit={!!session.userAnswer.trim() || !!session.voiceBlob}
                         onSubmit={session.submitAnswer}
                     />
 

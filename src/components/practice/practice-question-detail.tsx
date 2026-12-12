@@ -14,6 +14,7 @@ import { SolutionMethods } from "@/components/solution-methods";
 import { Explainable } from "@/components/explain/explainable";
 import { RatingBadge } from "@/components/rating-badge";
 import { VoiceInputButton } from "@/components/voice-input-button";
+import { VoiceAnswerRecorder } from "@/components/voice-answer-recorder";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePracticeQuestionSession } from "@/lib/hooks/use-practice-question-session";
 
@@ -86,6 +87,12 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
                             onText={(text) => session.setUserAnswer(session.userAnswer ? `${session.userAnswer} ${text}` : text)}
                             disabled={session.isSubmitted}
                         />
+                        <VoiceAnswerRecorder
+                            recorded={!!session.voiceBlob}
+                            onRecorded={session.setVoiceBlob}
+                            onClear={() => session.setVoiceBlob(null)}
+                            disabled={session.isSubmitted}
+                        />
                     </div>
                     <Textarea
                         placeholder={t.app.notesPlaceholder || "Record your thinking process (optional)..."}
@@ -104,7 +111,7 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
                 gradeFailed={session.gradeFailed}
                 gradeReason={session.gradeReason}
                 notes={session.notes}
-                canSubmit={!!session.userAnswer.trim()}
+                canSubmit={!!session.userAnswer.trim() || !!session.voiceBlob}
                 onSubmit={session.submitAnswer}
             />
 

@@ -113,6 +113,21 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
     const recorderStop = recorder.stop;
     const releaseRecorder = recorder.release;
 
+    /** 切换讲法前先把当前对话落盘，保证两种讲法的历史都不丢 */
+    const switchMode = useCallback(async (next: TutorMode) => {
+        if (next === mode) return;
+        if (loadedKeyRef.current === sessionKey) {
+            await saveTutorSession(
+                sessionKey,
+                mode,
+                latestRef.current.messages.map(({ id, role, content, kind, durationMs, transcription, questions }) => ({
+                    id, role, content, kind, durationMs, transcription, questions,
+                })),
+            );
+        }
+        setMode(next);
+    }, [mode, sessionKey]);
+
     /** 清空当前对话（当前标签 + 当前讲法） */
     const clearChat = useCallback(async () => {
         setMessages([]);
@@ -527,7 +542,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
                             type="button"
                             size="sm"
                             variant={mode === 'full' ? 'default' : 'outline'}
-                            onClick={() => setMode('full')}
+                            onClick={() => void switchMode('full')}
                         >
                             {t.tutor.modeFull}
                         </Button>
@@ -535,7 +550,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
                             type="button"
                             size="sm"
                             variant={mode === 'hint' ? 'default' : 'outline'}
-                            onClick={() => setMode('hint')}
+                            onClick={() => void switchMode('hint')}
                         >
                             {t.tutor.modeHint}
                         </Button>

@@ -25,6 +25,8 @@ export function usePracticeQuestionSession(questionId: string) {
     const [error, setError] = useState<string | null>(null);
     const [showAnswer, setShowAnswer] = useState(false);
     const [userAnswer, setUserAnswer] = useState("");
+    /** 语音作答：有录音时提交走语音判题接口 */
+    const [voiceBlob, setVoiceBlob] = useState<Blob | null>(null);
     const [notes, setNotes] = useState("");
     const [isSubmitted, setIsSubmitted] = useState(false);
     const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
@@ -64,10 +66,11 @@ export function usePracticeQuestionSession(questionId: string) {
     } : null;
 
     const submitAnswer = async () => {
-        if (!userAnswer.trim() || !question || !detail) return;
+        const hasVoice = !!voiceBlob;
+        if ((!userAnswer.trim() && !hasVoice) || !question || !detail) return;
 
         setIsSubmitted(true);
-        if (matchAnswer(userAnswer, question.answerText, question.questionText)) {
+        if (!hasVoice && matchAnswer(userAnswer, question.answerText, question.questionText)) {
             setIsCorrect(true);
             setShowAnswer(true);
             return;
@@ -75,14 +78,31 @@ export function usePracticeQuestionSession(questionId: string) {
 
         setGrading(true);
         try {
-            const graded = await apiClient.post<{ correct: boolean; reason: string }>("/api/practice/grade", {
-                practiceQuestionId: detail.id,
-                errorItemId: detail.errorItem?.id,
-                userAnswer,
-                language,
-            }, { timeout: DEFAULT_TIMEOUT, recoverable: true });
-            setIsCorrect(graded.correct);
-            setGradeReason(graded.reason);
+            if (hasVoice && voiceBlob) {
+                const form = new FormData();
+                form.append("practiceQuestionId", detail.id);
+                if (detail.errorItem?.id) form.append("errorItemId", detail.errorItem.id);
+                form.append("language", language);
+                form.append("file", voiceBlob, "answer.wav");
+                const graded = await apiClient.postRaw<{ correct: boolean; reason: string; transcript?: string }>(
+                    "/api/practice/grade-voice",
+                    form,
+                    { timeout: DEFAULT_TIMEOUT, recoverable: true },
+                );
+                if (graded.transcript) setUserAnswer(graded.transcript);
+                setVoiceBlob(null);
+                setIsCorrect(graded.correct);
+                setGradeReason(graded.reason);
+            } else {
+                const graded = await apiClient.post<{ correct: boolean; reason: string }>("/api/practice/grade", {
+                    practiceQuestionId: detail.id,
+                    errorItemId: detail.errorItem?.id,
+                    userAnswer,
+                    language,
+                }, { timeout: DEFAULT_TIMEOUT, recoverable: true });
+                setIsCorrect(graded.correct);
+                setGradeReason(graded.reason);
+            }
         } catch (err) {
             frontendLogger.warn('[Practice]', 'Failed to grade history question', { error: err });
             setIsCorrect(null);
@@ -104,6 +124,7 @@ export function usePracticeQuestionSession(questionId: string) {
     return {
         detail, question, loading, error,
         userAnswer, setUserAnswer, notes, setNotes,
+        voiceBlob, setVoiceBlob,
         isSubmitted, isCorrect, grading, gradeReason, gradeFailed, showAnswer, suggestedResult,
         submitAnswer, revealAnswer, reload,
         onSaved: async () => { toast.success(t.mastery.resultSaved); await reload(); },
