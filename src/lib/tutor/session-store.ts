@@ -24,6 +24,8 @@ export interface TutorMessage {
     durationMs?: number;
     /** 语音转写状态：pending 表示还在识别 */
     transcription?: 'pending' | 'done' | 'failed';
+    /** 老师回答后生成的 3 个追问（点击即可发送） */
+    questions?: string[];
 }
 
 export interface TutorSessionRecord {

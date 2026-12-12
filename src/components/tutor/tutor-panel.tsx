@@ -86,6 +86,8 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
     const [asrError, setAsrError] = useState<string | null>(null);
     const [voiceNote, setVoiceNote] = useState<string | null>(null);
     const [asrDiag, setAsrDiag] = useState('');
+    /** 打开面板时的开场问题 */
+    const [starters, setStarters] = useState<string[]>([]);
     const listRef = useRef<HTMLDivElement>(null);
     /** 是否已经从 IndexedDB 读取过：避免首次挂载（open=false）把空会话写回去 */
     const loadedRef = useRef(false);
@@ -113,13 +115,37 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
         });
     }, []);
 
+    /** 请求引导问题：starters 开场问题 / followups 回答后的追问 */
+    const requestSuggestions = useCallback(async (kind: 'starters' | 'followups', lastAnswer?: string): Promise<string[]> => {
+        try {
+            const response = await fetch('/api/tutor/suggest', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    errorItemId,
+                    scope,
+                    kind,
+                    ...(contextText ? { contextText } : {}),
+                    ...(lastAnswer ? { lastAnswer } : {}),
+                    language,
+                }),
+            });
+            if (!response.ok) return [];
+            const data = await response.json().catch(() => null) as { questions?: string[] } | null;
+            return Array.isArray(data?.questions) ? data.questions.slice(0, 3) : [];
+        } catch {
+            return [];
+        }
+    }, [errorItemId, scope, contextText, language]);
+
     /** 把一轮问题发给讲题接口，助手回复以 SSE 流式追加到最后一条消息 */
     const streamTutor = useCallback(async (text: string, history: ChatMessage[]) => {
         if (streamingRef.current) return;
         streamingRef.current = true;
         setStreaming(true);
         setError(null);
-        setMessages((current) => [...current, { id: nextMessageId(), role: 'assistant', content: '' }]);
+        const assistantId = nextMessageId();
+        setMessages((current) => [...current, { id: assistantId, role: 'assistant', content: '' }]);
 
         const controller = new AbortController();
         streamAbortRef.current = controller;
@@ -182,6 +208,11 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
             }
             if (failure) throw new Error(failure);
             if (!reply.trim()) throw new Error('EMPTY_REPLY');
+            // 回答完成后生成 3 个追问，挂在对应回答下面
+            void requestSuggestions('followups', reply).then((questions) => {
+                if (!questions.length) return;
+                setMessages((current) => current.map((message) => (message.id === assistantId ? { ...message, questions } : message)));
+            });
         } catch (err) {
             const code = isAbort(err) ? 'STREAM_TIMEOUT' : (err instanceof Error ? err.message : String(err));
             frontendLogger.error('[Tutor]', 'chat failed', { code });
@@ -195,7 +226,15 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
             streamingRef.current = false;
             setStreaming(false);
         }
-    }, [errorItemId, scope, contextText, language, t.tutor.failed, t.tutor.quota]);
+    }, [errorItemId, scope, contextText, language, requestSuggestions, t.tutor.failed, t.tutor.quota]);
+
+    /** 把一句话作为学生提问发送（开场问题与追问点击都走这里） */
+    const ask = useCallback(async (text: string) => {
+        if (streamingRef.current || transcribing) return;
+        const history: ChatMessage[] = [...latestRef.current.messages, { id: nextMessageId(), role: 'user', content: text }];
+        setMessages(history);
+        await streamTutor(text, history);
+    }, [streamTutor, transcribing]);
 
     /** 语音消息：先显示语音气泡，再后台识别，识别完自动发给老师 */
     const sendVoice = useCallback(async (recorded: RecordedAudio) => {
@@ -323,6 +362,38 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
         };
     }, [open, sessionKey]);
 
+    // 打开且还没有对话时，生成 3 个针对本标签的开场问题（同标签缓存，不重复请求）
+    useEffect(() => {
+        if (!open || messages.length > 0) return;
+        const cacheKey = `tutor-starters:${sessionKey}`;
+        try {
+            const cached = sessionStorage.getItem(cacheKey);
+            if (cached) {
+                const parsed: unknown = JSON.parse(cached);
+                if (Array.isArray(parsed) && parsed.length) {
+                    // eslint-disable-next-line react-hooks/set-state-in-effect -- 打开面板时读取本机缓存的开场问题
+                    setStarters(parsed.filter((item): item is string => typeof item === 'string'));
+                    return;
+                }
+            }
+        } catch {
+            // 读缓存失败则重新请求
+        }
+        let cancelled = false;
+        void requestSuggestions('starters').then((questions) => {
+            if (cancelled || !questions.length) return;
+            setStarters(questions);
+            try {
+                sessionStorage.setItem(cacheKey, JSON.stringify(questions));
+            } catch {
+                // 隐私模式写不进去时只在本次显示
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [open, sessionKey, messages.length, requestSuggestions]);
+
     // 记录最新内容，供防抖保存、关闭时保存与异步流程读取
     useEffect(() => {
         latestRef.current = { mode, messages };
@@ -335,8 +406,8 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
             void saveTutorSession(
                 sessionKey,
                 latestRef.current.mode,
-                latestRef.current.messages.map(({ id, role, content, kind, durationMs, transcription }) => ({
-                    id, role, content, kind, durationMs, transcription,
+                latestRef.current.messages.map(({ id, role, content, kind, durationMs, transcription, questions }) => ({
+                    id, role, content, kind, durationMs, transcription, questions,
                 })),
             );
         }, 500);
@@ -349,8 +420,8 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
         void saveTutorSession(
             sessionKey,
             latestRef.current.mode,
-            latestRef.current.messages.map(({ id, role, content, kind, durationMs, transcription }) => ({
-                id, role, content, kind, durationMs, transcription,
+            latestRef.current.messages.map(({ id, role, content, kind, durationMs, transcription, questions }) => ({
+                id, role, content, kind, durationMs, transcription, questions,
             })),
         );
     }, [open, sessionKey]);
@@ -426,7 +497,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
                         </div>
                     )}
                     {messages.map((message, index) => (
-                        <div key={message.id ?? `${message.role}-${index}`} className={message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+                        <div key={message.id ?? `${message.role}-${index}`} className={`flex flex-col ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
                             <div className={`max-w-[90%] rounded-lg px-3 py-2 text-sm ${
                                 message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'
                             }`}>
@@ -456,12 +527,43 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
                                     message.content
                                 )}
                             </div>
+                            {message.questions && message.questions.length > 0 && (
+                                <div className="mt-1.5 flex max-w-[95%] flex-wrap gap-1.5">
+                                    {message.questions.map((question) => (
+                                        <button
+                                            key={question}
+                                            type="button"
+                                            className="rounded-full border border-primary/30 bg-primary/5 px-2.5 py-1 text-left text-xs text-foreground hover:bg-primary/10"
+                                            onClick={() => void ask(question)}
+                                        >
+                                            {question}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     ))}
                     {error && <p className="text-sm text-destructive">{error}</p>}
                 </div>
 
                 <div className="border-t p-3">
+                    {starters.length > 0 && messages.length === 0 && (
+                        <div className="mb-2">
+                            <p className="mb-1 text-xs text-muted-foreground">{t.tutor.suggestHint}</p>
+                            <div className="flex flex-wrap gap-1.5">
+                                {starters.map((question) => (
+                                    <button
+                                        key={question}
+                                        type="button"
+                                        className="rounded-full border border-primary/30 bg-primary/5 px-2.5 py-1 text-left text-xs text-foreground hover:bg-primary/10"
+                                        onClick={() => void ask(question)}
+                                    >
+                                        {question}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
                     <textarea
                         value={input}
                         onChange={(event) => setInput(event.target.value)}

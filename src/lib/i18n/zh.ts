@@ -158,6 +158,7 @@ export const zh = {
             fullIntro: "我会把考点、思路、完整步骤和易错点一次讲完。中途可以问「这一步为什么」。",
             hintIntro: "我只给提示、不直接给答案，一步一步带着你自己想出来。",
             placeholder: "输入你的问题，回车发送",
+            suggestHint: "可以这样问：",
             send: "发送",
             thinking: "思考中…",
             speak: "朗读",

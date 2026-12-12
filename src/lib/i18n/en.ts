@@ -158,6 +158,7 @@ export const en = {
             fullIntro: "I will explain the key idea, the full steps and common mistakes in one go. Ask \"why this step\" anytime.",
             hintIntro: "I only give hints, not the answer — we work it out step by step together.",
             placeholder: "Type your question, press Enter to send",
+            suggestHint: "You can ask:",
             send: "Send",
             thinking: "Thinking…",
             speak: "Read aloud",

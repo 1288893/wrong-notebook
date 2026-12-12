@@ -1,10 +1,10 @@
 import "server-only";
 
-import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult, TutorReplyInput, ExplainStepInput } from "./types";
+import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult, TutorReplyInput, ExplainStepInput, TutorSuggestInput } from "./types";
 import type { LatexFixInput, LatexFixResult } from './latex-fix';
 import type { QuestionSplitInput, QuestionSplitResult } from './question-split';
 import type { TextFixInput, TextFixResult } from './text-fix';
-import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest, generateTutorRequest, generateExplainStepRequest } from './prompt-requests';
+import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest, generateTutorRequest, generateExplainStepRequest, generateSuggestQuestionsRequest } from './prompt-requests';
 import { parseNarration, sanitizeSvgAnimation } from '../svg-animation';
 import type { NarrationSegment } from '../svg-animation';
 import { parseLatexFix } from './latex-fix';
@@ -358,6 +358,30 @@ export abstract class BaseAIProvider implements AIService {
             return reply;
         } catch (error) {
             logger.error({ error, stack: error instanceof Error ? error.stack : undefined }, 'Error during step explanation');
+            this.handleError(error);
+            throw error;
+        }
+    }
+
+    /**
+     * 生成 3 个引导问题（开场或回答后的追问），只返回问题文本。
+     */
+    async suggestTutorQuestions(input: TutorSuggestInput): Promise<string[]> {
+        const prompt = generateSuggestQuestionsRequest(input);
+        logger.info({ provider: this.providerName, scope: input.scope, kind: input.kind }, 'Suggest Questions Request');
+        try {
+            const text = await this.run({ task: 'reanswer', system: prompt.system, user: prompt.user });
+            const parsed = extractJsonObject(text) as { questions?: unknown } | null;
+            const questions = Array.isArray(parsed?.questions)
+                ? parsed.questions
+                    .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+                    .map((item) => item.trim())
+                    .slice(0, 3)
+                : [];
+            if (!questions.length) throw new Error('AI_EMPTY_SUGGESTIONS');
+            return questions;
+        } catch (error) {
+            logger.error({ error, stack: error instanceof Error ? error.stack : undefined }, 'Error during question suggestion');
             this.handleError(error);
             throw error;
         }

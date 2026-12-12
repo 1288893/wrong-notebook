@@ -58,6 +58,21 @@ export interface TutorReplyInput {
     message: string;
 }
 
+/** 「老师讲解」的引导问题输入 */
+export interface TutorSuggestInput {
+    scope: TutorScope;
+    /** starters = 打开面板时的开场问题；followups = 回答后的追问 */
+    kind: 'starters' | 'followups';
+    language: 'zh' | 'en';
+    questionText: string;
+    answerText?: string | null;
+    analysis?: string | null;
+    /** followups 时：老师刚才那段回答 */
+    lastAnswer?: string | null;
+    subject?: string | null;
+    gradeSemester?: string | null;
+}
+
 /** 「针对选中的这一步详细讲」的输入：题目上下文 + 选中片段 */
 export interface ExplainStepInput {
     language: 'zh' | 'en';
@@ -164,6 +179,8 @@ export interface AIService {
     tutorReply(input: TutorReplyInput): Promise<string>;
     /** 只讲解答析里被选中的某一步（不重讲整题） */
     explainStep(input: ExplainStepInput): Promise<string>;
+    /** 生成 3 个引导问题（开场或追问） */
+    suggestTutorQuestions(input: TutorSuggestInput): Promise<string[]>;
     analyzeForGeogebra(questionText: string, answerText: string, analysis: string, previousErrors?: string): Promise<GeogebraAnalysisResult>;
     /** 只修复各字段中的 LaTeX 语法，返回 AI 修复后的字段内容 */
     fixLatex(input: LatexFixInput): Promise<LatexFixResult>;

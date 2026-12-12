@@ -6,11 +6,11 @@ import {
     generateGeogebraPrompt, generateMasteryPrompt, generateGradingPrompt,
     generateTagSuggestPrompt, generateFigurePrompt, generateFigureFixPrompt, generateFigureReviewPrompt, generateSvgAnimationPrompt,
     generateSvgNarrationPrompt, generateLatexFixPrompt, generateGradeRecognitionPrompt, generateQuestionSplitPrompt,
-    generateTextFixPrompt, generateSolutionsPrompt, generateTutorPrompt, generateExplainStepPrompt, TUTOR_SCOPE_RULES,
+    generateTextFixPrompt, generateSolutionsPrompt, generateTutorPrompt, generateExplainStepPrompt, TUTOR_SCOPE_RULES, generateSuggestQuestionsPrompt,
     SVG_ANIMATION_REQUEST, SVG_NARRATION_REQUEST,
 } from './prompts';
 import type { FigureCanvas, PromptOptions, PromptRequest, LatexFixField } from './prompts';
-import type { AnswerGradingInput, GradeLevel, MasteryEvaluationInput, TagSuggestionInput, TutorReplyInput, ExplainStepInput } from './types';
+import type { AnswerGradingInput, GradeLevel, MasteryEvaluationInput, TagSuggestionInput, TutorReplyInput, ExplainStepInput, TutorSuggestInput } from './types';
 import type { LatexFixInput } from './latex-fix';
 import type { QuestionSplitInput } from './question-split';
 import { splitImagePages } from './question-split';
@@ -245,6 +245,24 @@ export function generateTutorRequest(input: TutorReplyInput): PromptRequest {
             message: input.message,
         },
         '请按系统规则回答学生这一轮的话，只输出回答正文。',
+    );
+}
+
+/** 「老师讲解」的引导问题：开场问题或回答后的追问 */
+export function generateSuggestQuestionsRequest(input: TutorSuggestInput): PromptRequest {
+    return createPromptRequest(
+        generateSuggestQuestionsPrompt(input.language),
+        {
+            scope: input.scope,
+            kind: input.kind,
+            questionText: input.questionText,
+            ...(input.answerText ? { referenceAnswer: input.answerText } : {}),
+            ...(input.analysis ? { referenceAnalysis: input.analysis } : {}),
+            ...(input.lastAnswer ? { lastAnswer: input.lastAnswer } : {}),
+            subject: safeSubject(input.subject) || null,
+            gradeSemester: safeGrade(input.gradeSemester),
+        },
+        '请按系统规则只输出 JSON。',
     );
 }
 
