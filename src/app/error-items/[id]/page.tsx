@@ -27,6 +27,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useDeleteVisibility } from "@/contexts/DeleteVisibilityContext";
 import { SolutionMethods } from "@/components/solution-methods";
 import { Explainable } from "@/components/explain/explainable";
+import { RatingBadge } from "@/components/rating-badge";
 import { useQuestionNo } from "@/contexts/QuestionNumberingContext";
 import { apiClient } from "@/lib/api-client";
 import { confirmDialog, toast } from "@/lib/feedback";
@@ -156,6 +157,7 @@ export default function ErrorDetailPage() {
                         <h1 className="text-2xl font-bold tracking-tight">{t.detail.title}</h1>
                         <ShortIdBadge shortId={item.shortId} seqNo={item.seqNo} />
                         <DifficultyStars size="md" value={item.difficultyStars} onChange={handleDifficultyChange} disabled={savingDifficulty} />
+                        <RatingBadge gradeSemester={item.gradeSemester} stars={item.difficultyStars} />
                     </div>
 
                     <div className="flex flex-wrap gap-2">
@@ -220,6 +222,7 @@ export default function ErrorDetailPage() {
                             logLabel="analysis"
                             rows={12}
                             placeholder="Enter analysis..."
+                            headerActions={<RatingBadge gradeSemester={item.gradeSemester} stars={item.difficultyStars} />}
                         />
                     </SolutionMethods>
                     <MarkdownFieldCard

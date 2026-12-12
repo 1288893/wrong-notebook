@@ -23,6 +23,7 @@ import { PracticeHistory } from "@/components/practice/practice-history";
 import { PracticeQuestionDetailView } from "@/components/practice/practice-question-detail";
 import { SolutionMethods } from "@/components/solution-methods";
 import { Explainable } from "@/components/explain/explainable";
+import { RatingBadge } from "@/components/rating-badge";
 
 export const dynamic = 'force-dynamic';
 
@@ -94,6 +95,7 @@ function PracticeContent() {
                                     {(t.practice.lastGeneratedAt || "Generated at {time}").replace("{time}", new Date(session.generatedAt).toLocaleString(language === "zh" ? "zh-CN" : "en-US"))}
                                 </p>
                             )}
+                            <RatingBadge difficulty={session.generatedDifficulty} className="mb-2" />
                             <MarkdownRenderer content={question.questionText} className="font-medium" />
                             <QuestionFigure svg={question.figureSvg} />
                         </CardContent>
@@ -154,7 +156,10 @@ function PracticeContent() {
 
                             <Card>
                                 <CardHeader>
-                                    <CardTitle>{t.practice.detailedAnalysis}</CardTitle>
+                                    <CardTitle className="flex flex-wrap items-center justify-between gap-2">
+                                        <span>{t.practice.detailedAnalysis}</span>
+                                        <RatingBadge difficulty={session.generatedDifficulty} />
+                                    </CardTitle>
                                 </CardHeader>
                                 <CardContent className="space-y-4">
                                     <SolutionMethods

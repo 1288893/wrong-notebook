@@ -12,6 +12,7 @@ import { PracticeFeedback } from "@/components/practice/practice-feedback";
 import { PracticeResultCard } from "@/components/practice-result-card";
 import { SolutionMethods } from "@/components/solution-methods";
 import { Explainable } from "@/components/explain/explainable";
+import { RatingBadge } from "@/components/rating-badge";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePracticeQuestionSession } from "@/lib/hooks/use-practice-question-session";
 
@@ -123,7 +124,10 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
 
                     <Card>
                         <CardHeader>
-                            <CardTitle>{t.practice.detailedAnalysis}</CardTitle>
+                            <CardTitle className="flex flex-wrap items-center justify-between gap-2">
+                                <span>{t.practice.detailedAnalysis}</span>
+                                <RatingBadge difficulty={detail.difficulty} />
+                            </CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <SolutionMethods source="practice" id={detail.id} questionText={question.questionText} answerText={question.answerText} analysis={question.analysis}>
