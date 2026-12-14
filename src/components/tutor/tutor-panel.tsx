@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Mic, Send, X } from "lucide-react";
+import { Loader2, Mic, PenLine, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { Explainable } from "@/components/explain/explainable";
@@ -14,6 +14,7 @@ import { loadTutorSession, saveTutorSession } from "@/lib/tutor/session-store";
 import type { TutorMessage, TutorMode } from "@/lib/tutor/session-store";
 import type { TutorAnalysis, TeachingDifficulty } from "@/lib/ai/tutor-analysis";
 import type { TutorVerifyResult } from "@/lib/ai/tutor-verify";
+import { Whiteboard } from "@/components/whiteboard/whiteboard";
 
 /** 提示等级低时：学生说不会/不知道就升一级；连续两次无法推进也升一级 */
 const HINT_INCREASE_PATTERN = /不会|不知道|没思路|不懂|还是不明白|想不出|做不出|没想法|不会做/;
@@ -152,6 +153,9 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
     const [verification, setVerification] = useState<TutorVerifyResult | null>(null);
     const [verifying, setVerifying] = useState(false);
     const [verifyFailed, setVerifyFailed] = useState(false);
+    /** 手写板：点击发送旁「手写」后在另一半屏幕打开 */
+    const [boardOpen, setBoardOpen] = useState(false);
+    const [recognizing, setRecognizing] = useState(false);
     /** V3：跨模式进度（已确认步骤 / 当前卡点 / 已失败的尝试） */
     const [progressState, setProgressState] = useState<{ completedSteps: string[]; currentObstacle: string; failedAttempts: string[] }>({
         completedSteps: [],
@@ -678,6 +682,29 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
         }
     }, [verifying, errorItemId, questionText, answerText, contextText, language]);
 
+    /** 手写提问：白板图片 → 识别文字 → 自动发给老师 */
+    const sendHandwriting = useCallback(async (image: Blob) => {
+        if (recognizing || streamingRef.current) return;
+        setRecognizing(true);
+        setError(null);
+        try {
+            const form = new FormData();
+            form.append('file', image, 'board.png');
+            form.append('language', language);
+            const response = await fetch('/api/tutor/recognize', { method: 'POST', body: form });
+            const data = await response.json().catch(() => null) as { text?: string; message?: string } | null;
+            if (!response.ok || !data?.text) {
+                throw new Error(data?.message || 'RECOGNIZE_FAILED');
+            }
+            setBoardOpen(false);
+            await ask(data.text);
+        } catch {
+            setError('手写内容识别失败，请重试。');
+        } finally {
+            setRecognizing(false);
+        }
+    }, [recognizing, language, ask]);
+
     // 打开且还没有对话时，生成 3 个针对本标签的开场问题（同标签缓存，不重复请求）；有预设快捷问题时不再请求
     useEffect(() => {
         if (!open || messages.length > 0 || quickAsks?.length) return;
@@ -778,6 +805,23 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
 
     return (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
+            {boardOpen && (
+                <div
+                    className="fixed inset-0 z-[60] flex flex-col bg-background sm:static sm:z-auto sm:h-full sm:w-1/2"
+                    onClick={(event) => event.stopPropagation()}
+                >
+                    <div className="min-h-0 flex-1 overflow-y-auto p-3">
+                        <Whiteboard
+                            inline
+                            busy={recognizing}
+                            disabled={streaming}
+                            submitLabel="识别并发送"
+                            onClose={() => setBoardOpen(false)}
+                            onSubmit={(image) => void sendHandwriting(image)}
+                        />
+                    </div>
+                </div>
+            )}
             <div
                 className="flex h-full w-full flex-col border-l bg-background shadow-xl sm:w-1/2 sm:max-w-none"
                 onClick={(event) => event.stopPropagation()}
@@ -916,9 +960,16 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
                         </div>
                     )}
                     {analysis && analysis.validation.risks.length > 0 && (
-                        <p className="mb-2 text-xs text-muted-foreground">
-                            题目提醒：{analysis.validation.risks.join('；')}
-                        </p>
+                        <div className="mb-2 rounded-md border border-border bg-muted/30 px-2 py-1.5">
+                            <p className="mb-0.5 text-xs font-medium text-muted-foreground">题目提醒</p>
+                            <ul className="list-disc space-y-0.5 pl-4">
+                                {analysis.validation.risks.map((risk) => (
+                                    <li key={risk}>
+                                        <MarkdownRenderer content={risk} className="text-xs [&_p]:my-0" />
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
                     )}
                     <div className="mb-2 flex flex-wrap gap-1.5">
                         <button
@@ -994,10 +1045,22 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
                                 </span>
                             )}
                         </div>
-                        <Button type="button" size="sm" onClick={() => void send()} disabled={streaming || transcribing || !input.trim()}>
-                            {streaming ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Send className="mr-1 h-4 w-4" />}
-                            {streaming ? t.tutor.thinking : t.tutor.send}
-                        </Button>
+                        <div className="flex items-center gap-1">
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant={boardOpen ? 'default' : 'outline'}
+                                onClick={() => setBoardOpen((value) => !value)}
+                                disabled={streaming || transcribing}
+                            >
+                                <PenLine className="mr-1 h-4 w-4" />
+                                手写
+                            </Button>
+                            <Button type="button" size="sm" onClick={() => void send()} disabled={streaming || transcribing || !input.trim()}>
+                                {streaming ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Send className="mr-1 h-4 w-4" />}
+                                {streaming ? t.tutor.thinking : t.tutor.send}
+                            </Button>
+                        </div>
                     </div>
                     {micActive && <p className="mt-1 text-xs text-muted-foreground">{t.tutor.recording}</p>}
                     {recorder.starting && <p className="mt-1 text-xs text-muted-foreground">{t.tutor.micStarting}</p>}

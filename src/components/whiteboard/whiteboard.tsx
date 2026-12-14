@@ -24,6 +24,8 @@ interface WhiteboardProps {
     inline?: boolean;
     busy?: boolean;
     disabled?: boolean;
+    /** 提交按钮文案（老师讲解里手写是“识别并发送”，练习里是“识别并判分”） */
+    submitLabel?: string;
     onClose?: () => void;
     /** 提交：导出 PNG 并交给调用方判分 */
     onSubmit: (image: Blob) => void;
@@ -51,7 +53,7 @@ function paintStroke(context: CanvasRenderingContext2D, stroke: Stroke) {
  * Pointer Events 同时支持手写笔与手指；多指触摸仅用主指针，避免手掌误触。
  * inline 模式下作为页面内的白板，可点「增加面积」向下扩展。
  */
-export function Whiteboard({ open = false, inline = false, busy, disabled, onClose, onSubmit }: WhiteboardProps) {
+export function Whiteboard({ open = false, inline = false, busy, disabled, submitLabel, onClose, onSubmit }: WhiteboardProps) {
     const { t } = useLanguage();
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const strokesRef = useRef<Stroke[]>([]);
@@ -172,7 +174,7 @@ export function Whiteboard({ open = false, inline = false, busy, disabled, onClo
                             {t.practice.handwritingExpand}
                         </Button>
                     )}
-                    {!inline && onClose && (
+                    {onClose && (
                         <Button type="button" size="sm" variant="ghost" onClick={onClose} aria-label={t.explain.close}>
                             <X className="h-4 w-4" />
                         </Button>
@@ -199,7 +201,7 @@ export function Whiteboard({ open = false, inline = false, busy, disabled, onClo
                 )}
                 <Button type="button" onClick={submit} disabled={!hasInk || busy || disabled}>
                     {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {busy ? t.practice.handwritingGrading : t.practice.handwritingSubmit}
+                    {busy ? t.practice.handwritingGrading : (submitLabel ?? t.practice.handwritingSubmit)}
                 </Button>
             </div>
         </>

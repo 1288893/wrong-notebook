@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult, TutorReplyInput, ExplainStepInput, TutorSuggestInput, BoardSummaryInput, HandwritingGradeInput, HandwritingResult, TutorAnalysisInput } from "./types";
+import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult, TutorReplyInput, ExplainStepInput, TutorSuggestInput, BoardSummaryInput, HandwritingGradeInput, HandwritingResult, TutorAnalysisInput, HandwritingTranscribeInput } from "./types";
 import type { TutorVerifyInput, TutorVerifyResult } from './tutor-verify';
 import { normalizeTutorVerify } from './tutor-verify';
 import type { LatexFixInput, LatexFixResult } from './latex-fix';
@@ -385,6 +385,29 @@ export abstract class BaseAIProvider implements AIService {
             }
         }
         logger.warn({ error: lastError }, 'Tutor analysis unavailable, falling back to base prompt');
+        return null;
+    }
+
+    /**
+     * 手写白板转文字（老师讲解里手写提问）。只识别、不判分；失败返回 null。
+     */
+    async transcribeHandwriting(input: HandwritingTranscribeInput): Promise<string | null> {
+        const prompt = generateHandwritingTranscribeRequest(input.language);
+        for (let attempt = 1; attempt <= 2; attempt += 1) {
+            try {
+                const text = await this.run({
+                    task: 'analyze',
+                    system: prompt.system,
+                    user: prompt.user,
+                    image: { base64: input.imageBase64 },
+                });
+                const normalized = normalizeTranscriptOnly(extractJsonObject(text));
+                if (normalized) return normalized.transcript;
+            } catch {
+                // 继续重试
+            }
+        }
+        logger.warn('Handwriting transcription unavailable');
         return null;
     }
 

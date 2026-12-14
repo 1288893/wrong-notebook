@@ -89,6 +89,10 @@ export class MiniMaxCodeProvider implements AIService {
         return this.run((p) => p.verifyTutorSolution(...args));
     }
 
+    transcribeHandwriting(...args: Parameters<AIService['transcribeHandwriting']>) {
+        return this.run((p) => p.transcribeHandwriting(...args));
+    }
+
     analyzeForGeogebra(...args: Parameters<AIService['analyzeForGeogebra']>) {
         return this.run((p) => p.analyzeForGeogebra(...args));
     }

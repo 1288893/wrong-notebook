@@ -123,6 +123,12 @@ export interface HandwritingGradeInput {
     transcriptOverride?: string | null;
 }
 
+/** 手写白板转文字（老师讲解里手写提问） */
+export interface HandwritingTranscribeInput {
+    language: 'zh' | 'en';
+    imageBase64: string;
+}
+
 /** 手写作答识别结果 */
 export interface HandwritingResult {
     transcript: string;
@@ -250,6 +256,8 @@ export interface AIService {
     analyzeTutorProblem(input: TutorAnalysisInput): Promise<TutorAnalysis | null>;
     /** V3：独立校验一段讲解的数学正确性，失败返回 null */
     verifyTutorSolution(input: TutorVerifyInput): Promise<TutorVerifyResult | null>;
+    /** 手写白板转文字（老师讲解里手写提问），失败返回 null */
+    transcribeHandwriting(input: HandwritingTranscribeInput): Promise<string | null>;
     analyzeForGeogebra(questionText: string, answerText: string, analysis: string, previousErrors?: string): Promise<GeogebraAnalysisResult>;
     /** 只修复各字段中的 LaTeX 语法，返回 AI 修复后的字段内容 */
     fixLatex(input: LatexFixInput): Promise<LatexFixResult>;
