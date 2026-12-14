@@ -96,9 +96,10 @@ async function request<T>(url: string, options: RequestOptions = {}): Promise<T>
         finalUrl += `?${searchParams.toString()}`;
     }
 
-    const defaultHeaders: HeadersInit = {
-        'Content-Type': 'application/json',
-    };
+    // 只有字符串/JSON 请求体才默认 JSON 类型；FormData/Blob 必须让浏览器自动加 boundary
+    const defaultHeaders: HeadersInit = typeof rest.body === 'string'
+        ? { 'Content-Type': 'application/json' }
+        : {};
 
     // 创建 AbortController 用于超时控制
     const controller = new AbortController();

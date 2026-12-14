@@ -33,6 +33,8 @@ export function usePracticeQuestionSession(questionId: string) {
     const [grading, setGrading] = useState(false);
     const [gradeReason, setGradeReason] = useState<string | null>(null);
     const [gradeFailed, setGradeFailed] = useState(false);
+    /** 判题失败时的具体原因（如 ASR_BAD_FORMAT），便于排查 */
+    const [gradeFailReason, setGradeFailReason] = useState<string | null>(null);
 
     const reload = async () => {
         try {
@@ -77,6 +79,7 @@ export function usePracticeQuestionSession(questionId: string) {
         }
 
         setGrading(true);
+        setGradeFailReason(null);
         try {
             if (hasVoice && voiceBlob) {
                 const form = new FormData();
@@ -107,6 +110,7 @@ export function usePracticeQuestionSession(questionId: string) {
             frontendLogger.warn('[Practice]', 'Failed to grade history question', { error: err });
             setIsCorrect(null);
             setGradeFailed(true);
+            setGradeFailReason(getApiErrorMessage(err) || (err instanceof Error ? err.message : null));
         } finally {
             setGrading(false);
             setShowAnswer(true);
@@ -125,7 +129,7 @@ export function usePracticeQuestionSession(questionId: string) {
         detail, question, loading, error,
         userAnswer, setUserAnswer, notes, setNotes,
         voiceBlob, setVoiceBlob,
-        isSubmitted, isCorrect, grading, gradeReason, gradeFailed, showAnswer, suggestedResult,
+        isSubmitted, isCorrect, grading, gradeReason, gradeFailed, gradeFailReason, showAnswer, suggestedResult,
         submitAnswer, revealAnswer, reload,
         onSaved: async () => { toast.success(t.mastery.resultSaved); await reload(); },
     };

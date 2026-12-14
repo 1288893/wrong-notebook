@@ -46,6 +46,8 @@ export function usePracticeSession(errorItemId: string | null) {
     const [grading, setGrading] = useState(false);
     const [gradeReason, setGradeReason] = useState<string | null>(null);
     const [gradeFailed, setGradeFailed] = useState(false);
+    /** 判题失败时的具体原因（如 ASR_BAD_FORMAT），便于排查 */
+    const [gradeFailReason, setGradeFailReason] = useState<string | null>(null);
     const [difficulty, setDifficulty] = useState<PracticeDifficulty>("medium");
     // 出题来源：ai 按错题生成变式题，bank 从真题库按知识点选题，bankVariant 先选题库题目再生成变式题
     const [source, setSource] = useState<PracticeSource>('ai');
@@ -190,6 +192,7 @@ export function usePracticeSession(errorItemId: string | null) {
         }
 
         setGrading(true);
+        setGradeFailReason(null);
         try {
             if (hasVoice && voiceBlob) {
                 const form = new FormData();
@@ -218,6 +221,7 @@ export function usePracticeSession(errorItemId: string | null) {
             frontendLogger.warn('[Practice]', 'Failed to grade answer', { error: err });
             setIsCorrect(null);
             setGradeFailed(true);
+            setGradeFailReason(getApiErrorMessage(err) || (err instanceof Error ? err.message : null));
         } finally {
             setGrading(false);
             setShowAnswer(true);
@@ -239,7 +243,7 @@ export function usePracticeSession(errorItemId: string | null) {
         source, setSource,
         userAnswer, setUserAnswer, notes, setNotes,
         voiceBlob, setVoiceBlob,
-        isSubmitted, isCorrect, grading, gradeReason, gradeFailed, showAnswer, suggestedResult,
+        isSubmitted, isCorrect, grading, gradeReason, gradeFailed, gradeFailReason, showAnswer, suggestedResult,
         generateQuestion, submitAnswer, revealAnswer,
     };
 }

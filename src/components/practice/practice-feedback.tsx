@@ -11,6 +11,8 @@ interface PracticeFeedbackProps {
     grading: boolean;
     isCorrect: boolean | null;
     gradeFailed: boolean;
+    /** 判题失败的具体原因（如 ASR_BAD_FORMAT） */
+    gradeFailReason?: string | null;
     gradeReason: string | null;
     notes: string;
     canSubmit: boolean;
@@ -18,7 +20,7 @@ interface PracticeFeedbackProps {
 }
 
 /** 作答后的区域：未提交时显示提交/看答案按钮，判题中显示进度，判题后显示对错与 AI 判定依据 */
-export function PracticeFeedback({ isSubmitted, grading, isCorrect, gradeFailed, gradeReason, notes, canSubmit, onSubmit }: PracticeFeedbackProps) {
+export function PracticeFeedback({ isSubmitted, grading, isCorrect, gradeFailed, gradeFailReason, gradeReason, notes, canSubmit, onSubmit }: PracticeFeedbackProps) {
     const { t } = useLanguage();
     // 未提交就点「查看答案」时，在按钮上方就地提示，不弹全局浮层
     const [revealHintVisible, setRevealHintVisible] = useState(false);
@@ -64,6 +66,7 @@ export function PracticeFeedback({ isSubmitted, grading, isCorrect, gradeFailed,
         return gradeFailed ? (
             <p className="rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-200" role="status">
                 {t.practice.gradeFailed}
+                {gradeFailReason ? <span className="ml-1 text-xs opacity-80">（{gradeFailReason}）</span> : null}
             </p>
         ) : null;
     }

@@ -109,6 +109,7 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
                 grading={session.grading}
                 isCorrect={session.isCorrect}
                 gradeFailed={session.gradeFailed}
+                gradeFailReason={session.gradeFailReason}
                 gradeReason={session.gradeReason}
                 notes={session.notes}
                 canSubmit={!!session.userAnswer.trim() || !!session.voiceBlob}
