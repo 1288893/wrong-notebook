@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { Eraser, Loader2, Pen, RotateCcw, Trash2, X } from "lucide-react";
+import { Eraser, Loader2, Maximize2, Pen, RotateCcw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -18,12 +18,19 @@ interface Stroke {
 }
 
 interface WhiteboardProps {
-    open: boolean;
+    /** 弹层模式：为 true 时全屏显示 */
+    open?: boolean;
+    /** 内嵌模式：直接占用所在容器，不显示遮罩 */
+    inline?: boolean;
     busy?: boolean;
-    onClose: () => void;
+    disabled?: boolean;
+    onClose?: () => void;
     /** 提交：导出 PNG 并交给调用方判分 */
     onSubmit: (image: Blob) => void;
 }
+
+const DEFAULT_HEIGHT = 560;
+const EXPAND_STEP = 320;
 
 /** 把一条笔迹画到画布上（橡皮用 destination-out 擦除） */
 function paintStroke(context: CanvasRenderingContext2D, stroke: Stroke) {
@@ -42,8 +49,9 @@ function paintStroke(context: CanvasRenderingContext2D, stroke: Stroke) {
 /**
  * 手写作答画板（手机 / 平板手写笔）。
  * Pointer Events 同时支持手写笔与手指；多指触摸仅用主指针，避免手掌误触。
+ * inline 模式下作为页面内的白板，可点「增加面积」向下扩展。
  */
-export function Whiteboard({ open, busy, onClose, onSubmit }: WhiteboardProps) {
+export function Whiteboard({ open = false, inline = false, busy, disabled, onClose, onSubmit }: WhiteboardProps) {
     const { t } = useLanguage();
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const strokesRef = useRef<Stroke[]>([]);
@@ -51,6 +59,7 @@ export function Whiteboard({ open, busy, onClose, onSubmit }: WhiteboardProps) {
     const pointerRef = useRef<number | null>(null);
     const [mode, setMode] = useState<"pen" | "eraser">("pen");
     const [hasInk, setHasInk] = useState(false);
+    const [boardHeight, setBoardHeight] = useState(DEFAULT_HEIGHT);
 
     const redraw = useCallback(() => {
         const canvas = canvasRef.current;
@@ -67,22 +76,19 @@ export function Whiteboard({ open, busy, onClose, onSubmit }: WhiteboardProps) {
         if (currentRef.current) paintStroke(context, currentRef.current);
     }, []);
 
-    // 打开时按容器尺寸初始化画布
+    // 显示或改变高度时按容器尺寸重置画布尺寸，并保留已有笔迹
     useEffect(() => {
-        if (!open) return;
+        if (!inline && !open) return;
         const canvas = canvasRef.current;
         if (!canvas) return;
         const dpr = window.devicePixelRatio || 1;
         const rect = canvas.getBoundingClientRect();
         canvas.width = Math.max(1, Math.round(rect.width * dpr));
         canvas.height = Math.max(1, Math.round(rect.height * dpr));
-        strokesRef.current = [];
-        currentRef.current = null;
-        setHasInk(false);
         redraw();
-    }, [open, redraw]);
+    }, [inline, open, boardHeight, redraw]);
 
-    if (!open) return null;
+    if (!inline && !open) return null;
 
     const pointOf = (event: ReactPointerEvent<HTMLCanvasElement>): Point => {
         const rect = event.currentTarget.getBoundingClientRect();
@@ -90,7 +96,7 @@ export function Whiteboard({ open, busy, onClose, onSubmit }: WhiteboardProps) {
     };
 
     const handleDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-        if (pointerRef.current !== null) return; // 已有指针在画，忽略手掌等第二根手指
+        if (disabled || busy || pointerRef.current !== null) return;
         pointerRef.current = event.pointerId;
         event.currentTarget.setPointerCapture(event.pointerId);
         currentRef.current = {
@@ -133,42 +139,51 @@ export function Whiteboard({ open, busy, onClose, onSubmit }: WhiteboardProps) {
 
     const submit = () => {
         const canvas = canvasRef.current;
-        if (!canvas || !hasInk) return;
+        if (!canvas || !hasInk || disabled || busy) return;
         canvas.toBlob((blob) => {
             if (blob) onSubmit(blob);
         }, "image/png");
     };
 
-    return (
-        <div className="fixed inset-0 z-[80] flex flex-col bg-background">
+    const content = (
+        <>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
                 <p className="font-semibold">{t.practice.handwriting}</p>
-                <div className="flex items-center gap-1">
-                    <Button type="button" size="sm" variant={mode === "pen" ? "default" : "outline"} onClick={() => setMode("pen")}>
+                <div className="flex flex-wrap items-center gap-1">
+                    <Button type="button" size="sm" variant={mode === "pen" ? "default" : "outline"} onClick={() => setMode("pen")} disabled={disabled || busy}>
                         <Pen className="mr-1 h-4 w-4" />
                         {t.practice.handwritingPen}
                     </Button>
-                    <Button type="button" size="sm" variant={mode === "eraser" ? "default" : "outline"} onClick={() => setMode("eraser")}>
+                    <Button type="button" size="sm" variant={mode === "eraser" ? "default" : "outline"} onClick={() => setMode("eraser")} disabled={disabled || busy}>
                         <Eraser className="mr-1 h-4 w-4" />
                         {t.practice.handwritingEraser}
                     </Button>
-                    <Button type="button" size="sm" variant="outline" onClick={undo} disabled={!hasInk}>
+                    <Button type="button" size="sm" variant="outline" onClick={undo} disabled={disabled || busy || !hasInk}>
                         <RotateCcw className="mr-1 h-4 w-4" />
                         {t.practice.handwritingUndo}
                     </Button>
-                    <Button type="button" size="sm" variant="outline" onClick={clear} disabled={!hasInk}>
+                    <Button type="button" size="sm" variant="outline" onClick={clear} disabled={disabled || busy || !hasInk}>
                         <Trash2 className="mr-1 h-4 w-4" />
                         {t.practice.handwritingClear}
                     </Button>
-                    <Button type="button" size="sm" variant="ghost" onClick={onClose} aria-label={t.explain.close}>
-                        <X className="h-4 w-4" />
-                    </Button>
+                    {inline && (
+                        <Button type="button" size="sm" variant="outline" onClick={() => setBoardHeight((height) => height + EXPAND_STEP)} disabled={disabled || busy}>
+                            <Maximize2 className="mr-1 h-4 w-4" />
+                            {t.practice.handwritingExpand}
+                        </Button>
+                    )}
+                    {!inline && onClose && (
+                        <Button type="button" size="sm" variant="ghost" onClick={onClose} aria-label={t.explain.close}>
+                            <X className="h-4 w-4" />
+                        </Button>
+                    )}
                 </div>
             </div>
 
             <canvas
                 ref={canvasRef}
-                className="min-h-0 flex-1 touch-none bg-white"
+                style={{ height: boardHeight }}
+                className={`w-full touch-none bg-white ${disabled ? "opacity-60" : ""}`}
                 onPointerDown={handleDown}
                 onPointerMove={handleMove}
                 onPointerUp={handleUp}
@@ -177,14 +192,26 @@ export function Whiteboard({ open, busy, onClose, onSubmit }: WhiteboardProps) {
             />
 
             <div className="flex items-center justify-end gap-2 border-t px-3 py-2">
-                <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-                    {t.common?.cancel || "取消"}
-                </Button>
-                <Button type="button" onClick={submit} disabled={!hasInk || busy}>
+                {!inline && (
+                    <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+                        {t.common?.cancel || "取消"}
+                    </Button>
+                )}
+                <Button type="button" onClick={submit} disabled={!hasInk || busy || disabled}>
                     {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {busy ? t.practice.handwritingGrading : t.practice.handwritingSubmit}
                 </Button>
             </div>
+        </>
+    );
+
+    if (inline) {
+        return <div className="overflow-hidden rounded-lg border bg-background">{content}</div>;
+    }
+
+    return (
+        <div className="fixed inset-0 z-[80] flex flex-col bg-background">
+            {content}
         </div>
     );
 }

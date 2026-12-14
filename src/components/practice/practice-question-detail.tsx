@@ -1,12 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, History, PenLine } from "lucide-react";
+import { ArrowLeft, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { QuestionFigure } from "@/components/question-figure";
 import { PracticeFeedback } from "@/components/practice/practice-feedback";
@@ -29,7 +27,6 @@ interface PracticeQuestionDetailViewProps {
 export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetailViewProps) {
     const { t, language } = useLanguage();
     const session = usePracticeQuestionSession(questionId);
-    const [whiteboardOpen, setWhiteboardOpen] = useState(false);
     const { detail, question } = session;
 
     if (session.loading) {
@@ -45,15 +42,6 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
 
     return (
         <div className="space-y-6">
-            <Whiteboard
-                open={whiteboardOpen}
-                busy={session.grading}
-                onClose={() => setWhiteboardOpen(false)}
-                onSubmit={(image) => {
-                    setWhiteboardOpen(false);
-                    void session.gradeHandwriting(image);
-                }}
-            />
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <Button variant="ghost" asChild>
                     <Link href="/practice"><ArrowLeft className="mr-2 h-4 w-4" />{t.practice.history?.back || "Back to practice history"}</Link>
@@ -106,17 +94,12 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
                             onClear={() => session.setVoiceBlob(null)}
                             disabled={session.isSubmitted}
                         />
-                        <Button type="button" size="sm" variant="outline" onClick={() => setWhiteboardOpen(true)} disabled={session.isSubmitted}>
-                            <PenLine className="mr-1 h-4 w-4" />
-                            {t.practice.handwriting}
-                        </Button>
                     </div>
-                    <Textarea
-                        placeholder={t.app.notesPlaceholder || "Record your thinking process (optional)..."}
-                        value={session.notes}
-                        onChange={(event) => session.setNotes(event.target.value)}
+                    <Whiteboard
+                        inline
+                        busy={session.grading}
                         disabled={session.isSubmitted}
-                        rows={3}
+                        onSubmit={(image) => void session.gradeHandwriting(image)}
                     />
                 </CardContent>
             </Card>
