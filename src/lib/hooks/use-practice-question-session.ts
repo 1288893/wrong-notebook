@@ -5,6 +5,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { apiClient } from "@/lib/api-client";
 import { matchAnswer } from "@/lib/answer-match";
 import { getApiErrorMessage } from "@/lib/error-message";
+import { requestHandwritingGrade } from "@/lib/practice/handwriting-client";
+import type { HandwritingGradeResponse } from "@/lib/practice/handwriting-client";
 import { frontendLogger } from "@/lib/frontend-logger";
 import { toast } from "@/lib/feedback";
 import type { ParsedQuestion } from "@/lib/ai/types";
@@ -27,6 +29,8 @@ export function usePracticeQuestionSession(questionId: string) {
     const [userAnswer, setUserAnswer] = useState("");
     /** 语音作答：有录音时提交走语音判题接口 */
     const [voiceBlob, setVoiceBlob] = useState<Blob | null>(null);
+    /** 手写作答的判分结果（识别文字 + 分步得分） */
+    const [handwriting, setHandwriting] = useState<HandwritingGradeResponse | null>(null);
     const [notes, setNotes] = useState("");
     const [isSubmitted, setIsSubmitted] = useState(false);
     const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
@@ -117,6 +121,66 @@ export function usePracticeQuestionSession(questionId: string) {
         }
     };
 
+    /** 手写作答：上传画板图片，识别并按评分点判分 */
+    const gradeHandwriting = async (image: Blob) => {
+        if (!question || !detail) return;
+        setGrading(true);
+        setGradeFailReason(null);
+        setIsSubmitted(true);
+        try {
+            const result = await requestHandwritingGrade({
+                file: image,
+                practiceQuestionId: detail.id,
+                errorItemId: detail.errorItem?.id ?? null,
+                language,
+            });
+            setHandwriting(result);
+            if (result.transcript) setUserAnswer(result.transcript);
+            setShowAnswer(true);
+            if (result.fallback) {
+                setIsCorrect(null);
+                setGradeFailed(true);
+            } else {
+                setIsCorrect(null);
+                setGradeFailed(false);
+                setGradeReason(result.summary);
+            }
+        } catch (err) {
+            frontendLogger.warn('[Practice]', 'Failed to grade handwriting', { error: err });
+            setIsCorrect(null);
+            setGradeFailed(true);
+            setShowAnswer(true);
+            setGradeFailReason(getApiErrorMessage(err) || (err instanceof Error ? err.message : null));
+        } finally {
+            setGrading(false);
+        }
+    };
+
+    /** 学生修改识别文字后重新判分 */
+    const regradeHandwriting = async (transcript: string) => {
+        if (!question || !detail || !transcript.trim()) return;
+        setGrading(true);
+        setGradeFailReason(null);
+        try {
+            const result = await requestHandwritingGrade({
+                transcript,
+                practiceQuestionId: detail.id,
+                errorItemId: detail.errorItem?.id ?? null,
+                language,
+            });
+            setHandwriting(result);
+            setUserAnswer(result.transcript || transcript);
+            if (!result.fallback) {
+                setGradeFailed(false);
+                setGradeReason(result.summary);
+            }
+        } catch (err) {
+            setGradeFailReason(getApiErrorMessage(err) || (err instanceof Error ? err.message : null));
+        } finally {
+            setGrading(false);
+        }
+    };
+
     const revealAnswer = () => {
         setIsSubmitted(true);
         setIsCorrect(null);
@@ -129,6 +193,7 @@ export function usePracticeQuestionSession(questionId: string) {
         detail, question, loading, error,
         userAnswer, setUserAnswer, notes, setNotes,
         voiceBlob, setVoiceBlob,
+        handwriting, gradeHandwriting, regradeHandwriting,
         isSubmitted, isCorrect, grading, gradeReason, gradeFailed, gradeFailReason, showAnswer, suggestedResult,
         submitAnswer, revealAnswer, reload,
         onSaved: async () => { toast.success(t.mastery.resultSaved); await reload(); },

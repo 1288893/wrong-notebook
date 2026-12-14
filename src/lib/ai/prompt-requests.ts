@@ -6,11 +6,11 @@ import {
     generateGeogebraPrompt, generateMasteryPrompt, generateGradingPrompt,
     generateTagSuggestPrompt, generateFigurePrompt, generateFigureFixPrompt, generateFigureReviewPrompt, generateSvgAnimationPrompt,
     generateSvgNarrationPrompt, generateLatexFixPrompt, generateGradeRecognitionPrompt, generateQuestionSplitPrompt,
-    generateTextFixPrompt, generateSolutionsPrompt, generateTutorPrompt, generateExplainStepPrompt, TUTOR_SCOPE_RULES, generateSuggestQuestionsPrompt, generateBoardSummaryPrompt,
+    generateTextFixPrompt, generateSolutionsPrompt, generateTutorPrompt, generateExplainStepPrompt, TUTOR_SCOPE_RULES, generateSuggestQuestionsPrompt, generateBoardSummaryPrompt, generateHandwritingGradePrompt, generateHandwritingTranscribePrompt,
     SVG_ANIMATION_REQUEST, SVG_NARRATION_REQUEST,
 } from './prompts';
 import type { FigureCanvas, PromptOptions, PromptRequest, LatexFixField } from './prompts';
-import type { AnswerGradingInput, GradeLevel, MasteryEvaluationInput, TagSuggestionInput, TutorReplyInput, ExplainStepInput, TutorSuggestInput, BoardSummaryInput } from './types';
+import type { AnswerGradingInput, GradeLevel, MasteryEvaluationInput, TagSuggestionInput, TutorReplyInput, ExplainStepInput, TutorSuggestInput, BoardSummaryInput, HandwritingGradeInput } from './types';
 import type { LatexFixInput } from './latex-fix';
 import type { QuestionSplitInput } from './question-split';
 import { splitImagePages } from './question-split';
@@ -245,6 +245,33 @@ export function generateTutorRequest(input: TutorReplyInput): PromptRequest {
             message: input.message,
         },
         '请按系统规则回答学生这一轮的话，只输出回答正文。',
+    );
+}
+
+/** 手写作答判分：题目与识别原文放在 data，图片单独作为图片消息 */
+export function generateHandwritingGradeRequest(input: HandwritingGradeInput): PromptRequest {
+    return createPromptRequest(
+        generateHandwritingGradePrompt(input.language),
+        {
+            questionText: input.questionText,
+            referenceAnswer: input.answerText,
+            ...(input.analysis ? { referenceAnalysis: input.analysis } : {}),
+            gradeSemester: safeGrade(input.gradeSemester),
+            subject: safeSubject(input.subject) || null,
+            questionType: input.questionType || null,
+            maxScoreHint: input.maxScoreHint ?? null,
+            ...(input.transcriptOverride ? { transcriptOverride: input.transcriptOverride } : {}),
+        },
+        '请按系统规则输出 JSON。',
+    );
+}
+
+/** 判分失败后的回退：只转写手写文字 */
+export function generateHandwritingTranscribeRequest(language: 'zh' | 'en'): PromptRequest {
+    return createPromptRequest(
+        generateHandwritingTranscribePrompt(language),
+        {},
+        '请按系统规则输出 JSON。',
     );
 }
 

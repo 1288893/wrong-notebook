@@ -23,7 +23,7 @@ import {
  */
 
 /** 当前备份文件版本号 */
-export const BACKUP_VERSION = 20;
+export const BACKUP_VERSION = 21;
 
 /** 备份文件中的用户对象 */
 export interface BackupUser {
@@ -184,6 +184,11 @@ export interface BackupPracticeRecord {
     examQuestionId?: string | null;
     /** 独立生成题 ID；第 16 版起导出 */
     practiceQuestionId?: string | null;
+    /** 手写作答：识别文字与分步得分（第 21 版起导出） */
+    recognizedText?: string | null;
+    score?: number | null;
+    maxScore?: number | null;
+    scoreDetail?: string | null;
     createdAt: string | Date;
 }
 

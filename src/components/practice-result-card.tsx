@@ -22,10 +22,17 @@ interface PracticeResultCardProps {
     difficulty: string;
     /** 保存成功后刷新历史题的作答记录 */
     onSaved?: () => void;
+    /** 手写作答的识别文字与分步得分，随记录一起保存 */
+    handwriting?: {
+        transcript: string;
+        score: number | null;
+        maxScore: number | null;
+        steps: Array<{ index: number; content: string; score: number; maxScore: number; comment: string }>;
+    } | null;
 }
 
 /** 举一反三结束后由用户确认结果并保存 */
-export function PracticeResultCard({ errorItemId, practiceQuestionId, suggested, question, difficulty, onSaved }: PracticeResultCardProps) {
+export function PracticeResultCard({ errorItemId, practiceQuestionId, suggested, question, difficulty, onSaved, handwriting }: PracticeResultCardProps) {
     const { t } = useLanguage();
     const [result, setResult] = useState<PracticeResult | null>(suggested);
     const [saving, setSaving] = useState(false);
@@ -47,6 +54,12 @@ export function PracticeResultCard({ errorItemId, practiceQuestionId, suggested,
                 answerText: question.answerText,
                 analysis: question.analysis,
                 figureSvg: question.figureSvg ?? null,
+                ...(handwriting ? {
+                    recognizedText: handwriting.transcript,
+                    score: handwriting.score,
+                    maxScore: handwriting.maxScore,
+                    scoreDetail: JSON.stringify({ steps: handwriting.steps }),
+                } : {}),
             });
             setSaved(true);
             onSaved?.();

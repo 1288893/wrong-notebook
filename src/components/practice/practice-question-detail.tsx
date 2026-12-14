@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, History } from "lucide-react";
+import { ArrowLeft, History, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,8 @@ import { Explainable } from "@/components/explain/explainable";
 import { RatingBadge } from "@/components/rating-badge";
 import { VoiceInputButton } from "@/components/voice-input-button";
 import { VoiceAnswerRecorder } from "@/components/voice-answer-recorder";
+import { Whiteboard } from "@/components/whiteboard/whiteboard";
+import { HandwritingCard } from "@/components/practice/handwriting-card";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePracticeQuestionSession } from "@/lib/hooks/use-practice-question-session";
 
@@ -26,6 +29,7 @@ interface PracticeQuestionDetailViewProps {
 export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetailViewProps) {
     const { t, language } = useLanguage();
     const session = usePracticeQuestionSession(questionId);
+    const [whiteboardOpen, setWhiteboardOpen] = useState(false);
     const { detail, question } = session;
 
     if (session.loading) {
@@ -41,6 +45,15 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
 
     return (
         <div className="space-y-6">
+            <Whiteboard
+                open={whiteboardOpen}
+                busy={session.grading}
+                onClose={() => setWhiteboardOpen(false)}
+                onSubmit={(image) => {
+                    setWhiteboardOpen(false);
+                    void session.gradeHandwriting(image);
+                }}
+            />
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <Button variant="ghost" asChild>
                     <Link href="/practice"><ArrowLeft className="mr-2 h-4 w-4" />{t.practice.history?.back || "Back to practice history"}</Link>
@@ -93,6 +106,10 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
                             onClear={() => session.setVoiceBlob(null)}
                             disabled={session.isSubmitted}
                         />
+                        <Button type="button" size="sm" variant="outline" onClick={() => setWhiteboardOpen(true)} disabled={session.isSubmitted}>
+                            <PenLine className="mr-1 h-4 w-4" />
+                            {t.practice.handwriting}
+                        </Button>
                     </div>
                     <Textarea
                         placeholder={t.app.notesPlaceholder || "Record your thinking process (optional)..."}
@@ -103,6 +120,10 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
                     />
                 </CardContent>
             </Card>
+
+            {session.handwriting && (
+                <HandwritingCard result={session.handwriting} busy={session.grading} onRegrade={(text) => void session.regradeHandwriting(text)} />
+            )}
 
             <PracticeFeedback
                 isSubmitted={session.isSubmitted}
@@ -126,6 +147,7 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
                         question={question}
                         difficulty={detail.difficulty ?? "medium"}
                         onSaved={session.onSaved}
+                        handwriting={session.handwriting}
                     />
 
                     <Card className="bg-muted/50">

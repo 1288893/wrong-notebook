@@ -126,6 +126,11 @@ function callMethod(service: AIService, method: string, args: unknown[]): Promis
 /** 本次方法调用是否走图片输入：决定使用识别渠道还是文本渠道 */
 function methodRole(method: string, args: unknown[]): AiRouteRole {
     if (method === 'analyzeImage' || method === 'generateFigureSvg') return 'vision';
+    // 手写判分：有图片走视觉，使用编辑后的文字时走文本
+    if (method === 'gradeHandwriting') {
+        const input = args[0] as { imageBase64?: string; transcriptOverride?: string | null } | undefined;
+        return input?.imageBase64 && !input?.transcriptOverride ? 'vision' : 'text';
+    }
     if (method === 'splitQuestions') {
         const input = args[0] as { kind?: string } | undefined;
         return input?.kind === 'image' ? 'vision' : 'text';

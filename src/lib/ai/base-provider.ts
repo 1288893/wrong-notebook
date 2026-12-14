@@ -1,10 +1,11 @@
 import "server-only";
 
-import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult, TutorReplyInput, ExplainStepInput, TutorSuggestInput, BoardSummaryInput } from "./types";
+import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult, TutorReplyInput, ExplainStepInput, TutorSuggestInput, BoardSummaryInput, HandwritingGradeInput, HandwritingResult } from "./types";
 import type { LatexFixInput, LatexFixResult } from './latex-fix';
 import type { QuestionSplitInput, QuestionSplitResult } from './question-split';
 import type { TextFixInput, TextFixResult } from './text-fix';
-import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest, generateTutorRequest, generateExplainStepRequest, generateSuggestQuestionsRequest, generateBoardSummaryRequest } from './prompt-requests';
+import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest, generateTutorRequest, generateExplainStepRequest, generateSuggestQuestionsRequest, generateBoardSummaryRequest, generateHandwritingGradeRequest, generateHandwritingTranscribeRequest } from './prompt-requests';
+import { normalizeHandwritingGrade, normalizeTranscriptOnly } from './handwriting';
 import { parseNarration, sanitizeSvgAnimation } from '../svg-animation';
 import type { NarrationSegment } from '../svg-animation';
 import { parseLatexFix } from './latex-fix';
@@ -361,6 +362,42 @@ export abstract class BaseAIProvider implements AIService {
             this.handleError(error);
             throw error;
         }
+    }
+
+    /**
+     * 手写作答判分：识别步骤并按评分点给分；最多重试 3 次，仍失败则只识别文字。
+     */
+    async gradeHandwriting(input: HandwritingGradeInput): Promise<HandwritingResult> {
+        const prompt = generateHandwritingGradeRequest(input);
+        const image = input.transcriptOverride ? undefined : (input.imageBase64 ? { base64: input.imageBase64 } : undefined);
+        let lastError: unknown = null;
+
+        for (let attempt = 1; attempt <= 3; attempt += 1) {
+            try {
+                const text = await this.run({ task: 'analyze', system: prompt.system, user: prompt.user, image });
+                const normalized = normalizeHandwritingGrade(extractJsonObject(text));
+                if (normalized) return normalized;
+                lastError = new Error('AI_HANDWRITING_INVALID');
+            } catch (error) {
+                lastError = error;
+            }
+        }
+
+        // 三次判分都失败：回退为只识别文字，由用户手动判分
+        if (image) {
+            try {
+                const transcribePrompt = generateHandwritingTranscribeRequest(input.language);
+                const text = await this.run({ task: 'analyze', system: transcribePrompt.system, user: transcribePrompt.user, image });
+                const normalized = normalizeTranscriptOnly(extractJsonObject(text));
+                if (normalized) return normalized;
+            } catch (error) {
+                lastError = error;
+            }
+        }
+
+        logger.error({ error: lastError }, 'Error during handwriting grading');
+        this.handleError(lastError);
+        throw lastError instanceof Error ? lastError : new Error('AI_HANDWRITING_FAILED');
     }
 
     /**

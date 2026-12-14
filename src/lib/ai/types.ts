@@ -83,6 +83,34 @@ export interface BoardSummaryInput {
     gradeSemester?: string | null;
 }
 
+/** 手写作答判分输入 */
+export interface HandwritingGradeInput {
+    language: 'zh' | 'en';
+    questionText: string;
+    answerText: string;
+    analysis?: string | null;
+    gradeSemester?: string | null;
+    subject?: string | null;
+    questionType?: string | null;
+    /** 题目总分提示（题型默认分或家长设置）；为空时由 AI 估计 */
+    maxScoreHint?: number | null;
+    /** 手写图片（base64，不带 data: 前缀）；提供 transcriptOverride 时可为空 */
+    imageBase64?: string;
+    /** 学生编辑后的识别文字：提供时不再 OCR，直接按这段文字判分 */
+    transcriptOverride?: string | null;
+}
+
+/** 手写作答识别结果 */
+export interface HandwritingResult {
+    transcript: string;
+    maxScore: number | null;
+    score: number | null;
+    steps: Array<{ index: number; content: string; score: number; maxScore: number; comment: string }>;
+    summary: string | null;
+    /** true = 只识别到文字，判分失败，需用户手动判定 */
+    fallback: boolean;
+}
+
 /** 「针对选中的这一步详细讲」的输入：题目上下文 + 选中片段 */
 export interface ExplainStepInput {
     language: 'zh' | 'en';
@@ -193,6 +221,8 @@ export interface AIService {
     suggestTutorQuestions(input: TutorSuggestInput): Promise<string[]>;
     /** 把白板上的草稿整理成结构化笔记 */
     summarizeBoard(input: BoardSummaryInput): Promise<string>;
+    /** 手写作答：识别步骤并按评分点判分（失败时回退为只识别文字） */
+    gradeHandwriting(input: HandwritingGradeInput): Promise<HandwritingResult>;
     analyzeForGeogebra(questionText: string, answerText: string, analysis: string, previousErrors?: string): Promise<GeogebraAnalysisResult>;
     /** 只修复各字段中的 LaTeX 语法，返回 AI 修复后的字段内容 */
     fixLatex(input: LatexFixInput): Promise<LatexFixResult>;

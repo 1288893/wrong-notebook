@@ -23,6 +23,11 @@ const recordSchema = z.object({
     analysis: z.string().max(50000).nullable().optional(),
     mistakeAnalysis: z.string().max(50000).nullable().optional(),
     figureSvg: z.string().max(MAX_FIGURE_SVG_LENGTH).nullable().optional(),
+    // 手写作答：识别文字与分步判分结果（不保存原图）
+    recognizedText: z.string().max(20000).nullable().optional(),
+    score: z.number().int().min(0).max(1000).nullable().optional(),
+    maxScore: z.number().int().min(0).max(1000).nullable().optional(),
+    scoreDetail: z.string().max(50000).nullable().optional(),
     // manual：在错题详情中直接录入结果，不附带新题；review：在今日复习中按顺序作答
     source: z.enum(['practice', 'manual', 'review']).optional(),
     takenAt: z.string().datetime({ offset: true }).optional(),
@@ -99,6 +104,10 @@ async function handlePost(req: Request, { user }: AuthenticatedContext) {
                     mistakeAnalysis,
                     figureSvg: figureSvg ?? questionFigureSvg,
                     source,
+                    ...(parsed.data.recognizedText !== undefined ? { recognizedText: parsed.data.recognizedText } : {}),
+                    ...(parsed.data.score !== undefined ? { score: parsed.data.score } : {}),
+                    ...(parsed.data.maxScore !== undefined ? { maxScore: parsed.data.maxScore } : {}),
+                    ...(parsed.data.scoreDetail !== undefined ? { scoreDetail: parsed.data.scoreDetail } : {}),
                 } : {}),
                 ...(parsed.data.takenAt ? { createdAt: new Date(parsed.data.takenAt) } : {}),
             },
