@@ -492,7 +492,8 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
     // 打开且还没有对话时，生成 3 个针对本标签的开场问题（同标签缓存，不重复请求）；有预设快捷问题时不再请求
     useEffect(() => {
         if (!open || messages.length > 0 || quickAsks?.length) return;
-        const cacheKey = `tutor-starters:${sessionKey}`;
+        // v2：旧缓存里的开场问题没有按 $...$ 规范公式，换 key 让它们重新生成
+        const cacheKey = `tutor-starters-v2:${sessionKey}`;
         try {
             const cached = sessionStorage.getItem(cacheKey);
             if (cached) {
