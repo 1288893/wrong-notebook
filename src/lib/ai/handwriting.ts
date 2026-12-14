@@ -44,6 +44,21 @@ function clamp(value: number, min: number, max: number): number {
     return Math.min(max, Math.max(min, value));
 }
 
+const DOUBLE_ESCAPED_COMMAND = /(?<!\\)\\\\(?=(?:frac|dfrac|tfrac|sqrt|times|div|cdot|pm|eq|leq?|geq?|neq?|approx|equiv|in|notin|subset|subseteq|cup|cap|sum|prod|int|lim|log|ln|sin|cos|tan|text|mathrm|mathbf|vec|overrightarrow|overline|alpha|beta|gamma|delta|theta|lambda|mu|sigma|omega|pi|angle|triangle|because|therefore|ldots|cdots|left|right|begin|end)(?![a-zA-Z]))/g;
+
+/**
+ * 规范识别文字里的公式写法：
+ * - \( ... \) → $...$，\[ ... \] → $$...$$
+ * - 去掉模型偶发的二次转义 \\frac → \frac
+ * 这样输入框预览与发给老师的内容都能按 LaTeX 渲染。
+ */
+export function normalizeTranscriptMath(text: string): string {
+    return text
+        .replace(/\\\[([\s\S]*?)\\\]/g, (_, inner: string) => `$$${inner.trim()}$$`)
+        .replace(/\\\(([\s\S]*?)\\\)/g, (_, inner: string) => `$${inner.trim()}$`)
+        .replace(DOUBLE_ESCAPED_COMMAND, '\\');
+}
+
 /** 规范分步得分：每步不超过上限，总分不超过满分 */
 export function normalizeHandwritingGrade(raw: unknown): HandwritingGradeResult | null {
     const parsed = gradeSchema.safeParse(raw);
@@ -77,10 +92,10 @@ export function normalizeHandwritingGrade(raw: unknown): HandwritingGradeResult 
     );
 
     return {
-        transcript: data.transcript.trim(),
+        transcript: normalizeTranscriptMath(data.transcript.trim()),
         maxScore,
         score: total,
-        steps,
+        steps: steps.map((step) => ({ ...step, content: normalizeTranscriptMath(step.content), comment: normalizeTranscriptMath(step.comment) })),
         summary: data.summary?.trim() ?? null,
         fallback: false,
     };
@@ -91,7 +106,7 @@ export function normalizeTranscriptOnly(raw: unknown): HandwritingGradeResult | 
     const parsed = transcriptSchema.safeParse(raw);
     if (!parsed.success) return null;
     return {
-        transcript: parsed.data.transcript.trim(),
+        transcript: normalizeTranscriptMath(parsed.data.transcript.trim()),
         maxScore: null,
         score: null,
         steps: [],

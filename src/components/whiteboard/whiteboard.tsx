@@ -27,6 +27,8 @@ interface WhiteboardProps {
     /** 提交按钮文案（老师讲解里手写是“识别并发送”，练习里是“识别并判分”） */
     submitLabel?: string;
     onClose?: () => void;
+    /** 传入后把笔迹与高度保存到 sessionStorage，关闭重开不丢 */
+    storageKey?: string;
     /** 提交：导出 PNG 并交给调用方判分 */
     onSubmit: (image: Blob) => void;
 }
@@ -53,12 +55,15 @@ function paintStroke(context: CanvasRenderingContext2D, stroke: Stroke) {
  * Pointer Events 同时支持手写笔与手指；多指触摸仅用主指针，避免手掌误触。
  * inline 模式下作为页面内的白板，可点「增加面积」向下扩展。
  */
-export function Whiteboard({ open = false, inline = false, busy, disabled, submitLabel, onClose, onSubmit }: WhiteboardProps) {
+export function Whiteboard({ open = false, inline = false, busy, disabled, submitLabel, onClose, storageKey, onSubmit }: WhiteboardProps) {
     const { t } = useLanguage();
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const strokesRef = useRef<Stroke[]>([]);
     const currentRef = useRef<Stroke | null>(null);
     const pointerRef = useRef<number | null>(null);
+    /** 本板是否出现过手写笔：出现后将忽略手指，避免手腕/手掌误触 */
+    const penSeenRef = useRef(false);
+    const [palmRejection, setPalmRejection] = useState(true);
     const [mode, setMode] = useState<"pen" | "eraser">("pen");
     const [hasInk, setHasInk] = useState(false);
     const [boardHeight, setBoardHeight] = useState(DEFAULT_HEIGHT);
@@ -77,6 +82,47 @@ export function Whiteboard({ open = false, inline = false, busy, disabled, submi
         }
         if (currentRef.current) paintStroke(context, currentRef.current);
     }, []);
+
+    // 关闭重开保留笔迹与高度
+    useEffect(() => {
+        if (!storageKey) return;
+        try {
+            const raw = storageKey ? sessionStorage.getItem(storageKey) : null;
+            if (!raw) {
+                // 换了题目/会话或首次打开：从空白板开始
+                strokesRef.current = [];
+                currentRef.current = null;
+                // eslint-disable-next-line react-hooks/set-state-in-effect -- 切换白板会话时清空笔迹
+                setHasInk(false);
+                redraw();
+                return;
+            }
+            const parsed = JSON.parse(raw) as { strokes?: Stroke[]; height?: number };
+            if (Array.isArray(parsed.strokes)) {
+                setHasInk(parsed.strokes.length > 0);
+                strokesRef.current = parsed.strokes;
+            }
+            if (typeof parsed.height === 'number' && parsed.height > 0) {
+                setBoardHeight(parsed.height);
+            }
+            redraw();
+        } catch {
+            // 缓存损坏时从空白板开始
+        }
+    }, [storageKey, redraw]);
+
+    const persist = useCallback(() => {
+        if (!storageKey) return;
+        try {
+            sessionStorage.setItem(storageKey, JSON.stringify({ strokes: strokesRef.current, height: boardHeight }));
+        } catch {
+            // 隐私模式写不进去时仅本次保留
+        }
+    }, [storageKey, boardHeight]);
+
+    useEffect(() => {
+        if (storageKey) persist();
+    }, [boardHeight, storageKey, persist]);
 
     // 显示或改变高度时按容器尺寸重置画布尺寸，并保留已有笔迹
     useEffect(() => {
@@ -99,6 +145,13 @@ export function Whiteboard({ open = false, inline = false, busy, disabled, submi
 
     const handleDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
         if (disabled || busy || pointerRef.current !== null) return;
+        // 防误触：已经用笔书写后，忽略手指/手掌；画布上出现手写笔即进入此模式
+        if (event.pointerType === 'pen') {
+            penSeenRef.current = true;
+        } else if (palmRejection && penSeenRef.current && event.pointerType === 'touch') {
+            return;
+        }
+        if (event.pointerType === 'pen') event.preventDefault();
         pointerRef.current = event.pointerId;
         event.currentTarget.setPointerCapture(event.pointerId);
         currentRef.current = {
@@ -124,12 +177,14 @@ export function Whiteboard({ open = false, inline = false, busy, disabled, submi
             currentRef.current = null;
         }
         redraw();
+        persist();
     };
 
     const undo = () => {
         strokesRef.current.pop();
         setHasInk(strokesRef.current.length > 0);
         redraw();
+        persist();
     };
 
     const clear = () => {
@@ -137,6 +192,7 @@ export function Whiteboard({ open = false, inline = false, busy, disabled, submi
         currentRef.current = null;
         setHasInk(false);
         redraw();
+        persist();
     };
 
     const submit = () => {
@@ -167,6 +223,15 @@ export function Whiteboard({ open = false, inline = false, busy, disabled, submi
                     <Button type="button" size="sm" variant="outline" onClick={clear} disabled={disabled || busy || !hasInk}>
                         <Trash2 className="mr-1 h-4 w-4" />
                         {t.practice.handwritingClear}
+                    </Button>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant={palmRejection ? "secondary" : "outline"}
+                        onClick={() => setPalmRejection((value) => !value)}
+                        title="开启后：用笔写过之后忽略手指/手掌触碰，避免误触"
+                    >
+                        {palmRejection ? t.practice.handwritingPalmOn : t.practice.handwritingPalmOff}
                     </Button>
                     {inline && (
                         <Button type="button" size="sm" variant="outline" onClick={() => setBoardHeight((height) => height + EXPAND_STEP)} disabled={disabled || busy}>

@@ -35,12 +35,25 @@ ${langInstruction}`;
 /** 判分失败后的回退：只识别文字 */
 export function generateHandwritingTranscribePrompt(language: 'zh' | 'en'): string {
   const langInstruction = generateFieldLanguageInstruction(language);
-  return `【任务】把图片中的学生手写作答如实转写为文字，保留换行、步骤与公式（LaTeX）。
+  return `【任务】把图片中的学生手写内容如实转写为文字，保留换行、步骤与公式。
 
 【要求】
 - 不要判分，不要评价，不要改写学生的错误。
 - 忽略被擦掉的痕迹与无关涂画。
 - 只输出 JSON：{"transcript":"转写文字"}
+
+【数学表达必须规范（重要）】
+- 所有数学式子必须用 $ ... $ 包裹，例如 $a_{n+1}=3a_n+2^n$、$S_n-S_{n-1}=a_n$、$\\frac{a_n}{2^n}$、$x\\in(0,+\\infty)$。
+- 下标写 $a_{n+1}$、$S_{n-1}$；上标写 $x^{2}$、$2^{n}$；分数用 $\\frac{分子}{分母}$；根号用 $\\sqrt{...}$。
+- 禁止裸写 a_n、S_n、x^2 这类未包裹的记号；禁止使用 Unicode 上下标（如 aₙ、Sₙ）；禁止用 \\( \\) 或 \\[ \\] 包裹，统一使用 $...$（行内）或 $$...$$（独立公式）。
+- 文字与公式分开：中文叙述放在 $ 外面，例如「由 $a_1=1$ 得 $a_2=2$」。
+- 如果某个式子看不清，用 $\\square$ 或“（看不清）”标出，不要猜。
+
+正确示例：
+{"transcript":"解：由 $a_{n+1}=3a_n+2^{n+1}$ 得 $\\\\frac{a_{n+1}}{2^{n+1}}=\\\\frac{3}{2}\\\\cdot\\\\frac{a_n}{2^n}+1$。\\n所以 $b_{n+1}=\\\\frac{3}{2}b_n+1$。"}
+
+错误示例（不要这样写）：
+{"transcript":"解：由 a_{n+1}=3a_n+2^{n+1} 得 a_{n+1}/2^{n+1}=..."}
 
 ${LATEX_RULES}
 

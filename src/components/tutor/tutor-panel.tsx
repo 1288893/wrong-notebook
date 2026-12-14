@@ -805,23 +805,6 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
 
     return (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
-            {boardOpen && (
-                <div
-                    className="fixed inset-0 z-[60] flex flex-col bg-background sm:static sm:z-auto sm:h-full sm:w-1/2"
-                    onClick={(event) => event.stopPropagation()}
-                >
-                    <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                        <Whiteboard
-                            inline
-                            busy={recognizing}
-                            disabled={streaming}
-                            submitLabel="识别并发送"
-                            onClose={() => setBoardOpen(false)}
-                            onSubmit={(image) => void sendHandwriting(image)}
-                        />
-                    </div>
-                </div>
-            )}
             <div
                 className="flex h-full w-full flex-col border-l bg-background shadow-xl sm:w-1/2 sm:max-w-none"
                 onClick={(event) => event.stopPropagation()}
@@ -1073,6 +1056,24 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
                     )}
                 </div>
             </div>
+            {boardOpen && (
+                <div
+                    className="fixed inset-0 z-[60] flex flex-col border-l bg-background sm:static sm:z-auto sm:h-full sm:w-1/2"
+                    onClick={(event) => event.stopPropagation()}
+                >
+                    <div className="min-h-0 flex-1 overflow-y-auto p-3">
+                        <Whiteboard
+                            inline
+                            busy={recognizing}
+                            disabled={streaming}
+                            submitLabel="识别并发送"
+                            storageKey={`tutor-board:${progressKey}`}
+                            onClose={() => setBoardOpen(false)}
+                            onSubmit={(image) => void sendHandwriting(image)}
+                        />
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

@@ -786,6 +786,8 @@ export const en = {
             handwritingTranscript: "Recognized text (edit and re-grade)",
             handwritingPreview: "Formula preview",
             handwritingExpand: "Add space",
+            handwritingPalmOn: "Palm reject: on",
+            handwritingPalmOff: "Palm reject: off",
             handwritingRegrade: "Re-grade",
             handwritingFallback: "Only the text was recognized; please pick the result manually.",
             handwritingFailed: "Handwriting grading failed. Please try again.",

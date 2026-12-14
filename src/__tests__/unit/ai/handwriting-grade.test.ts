@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeHandwritingGrade, normalizeTranscriptOnly } from '@/lib/ai/handwriting';
+import { normalizeHandwritingGrade, normalizeTranscriptOnly, normalizeTranscriptMath } from '@/lib/ai/handwriting';
 import { generateHandwritingGradeRequest, generateHandwritingTranscribeRequest } from '@/lib/ai/prompt-requests';
 
 describe('normalizeHandwritingGrade', () => {
@@ -43,6 +43,26 @@ describe('normalizeHandwritingGrade', () => {
         expect(result).toEqual({
             transcript: '学生写的步骤', maxScore: null, score: null, steps: [], summary: null, fallback: true,
         });
+    });
+
+    it('识别文字里的 \\( \\) 与 \\[ \\] 统一成 $...$ 格式', () => {
+        const result = normalizeTranscriptOnly({
+            transcript: '由 \\(a_{n+1}=3a_n+2^{n+1}\\) 得 \\[b_n=\\frac{a_n}{2^n}\\] 且 \\\\frac{1}{2}',
+        });
+        expect(result!.transcript).toBe('由 $a_{n+1}=3a_n+2^{n+1}$ 得 $$b_n=\\frac{a_n}{2^n}$$ 且 \\frac{1}{2}');
+    });
+
+    it('转写提示词强制公式使用 $...$ 并给出正反示例', () => {
+        const request = generateHandwritingTranscribeRequest('zh');
+        expect(request.system).toContain('所有数学式子必须用 $ ... $ 包裹');
+        expect(request.system).toContain('禁止裸写');
+        expect(request.system).toContain('正确示例');
+        expect(request.system).toContain('错误示例');
+    });
+
+    it('normalizeTranscriptMath 单独转换函数', () => {
+        expect(normalizeTranscriptMath('x \\in (0,1)')).toBe('x \\in (0,1)');
+        expect(normalizeTranscriptMath('\\(x^2\\)')).toBe('$x^2$');
     });
 });
 
