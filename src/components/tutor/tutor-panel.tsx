@@ -123,6 +123,8 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
     const [asrDiag, setAsrDiag] = useState('');
     /** 打开面板时的开场问题 */
     const [starters, setStarters] = useState<string[]>([]);
+    /** 已完成读取的会话 key：让「自动发送默认问题」能等到会话加载完成再执行 */
+    const [loadedSessionKey, setLoadedSessionKey] = useState<string | null>(null);
     /** 正在整理当前对话 */
     const [summarizing, setSummarizing] = useState(false);
     /** 三种解法标签固定置顶的两个问题 */
@@ -349,10 +351,10 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
         if (!open || !autoAsk) return;
         if (mode !== initialMode) return;
         if (autoAskedRef.current === sessionKey) return;
-        if (loadedKeyRef.current !== sessionKey) return;
+        if (loadedSessionKey !== sessionKey) return;
         autoAskedRef.current = sessionKey;
         if (messages.length === 0) void ask(autoAsk);
-    }, [open, autoAsk, sessionKey, messages.length, ask, mode, initialMode]);
+    }, [open, autoAsk, sessionKey, messages.length, ask, mode, initialMode, loadedSessionKey]);
 
     // 每次打开都回到入口要求的讲法（智能练习固定从思路引导进入）
     useEffect(() => {
@@ -483,6 +485,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
             } else {
                 setMessages([]);
             }
+            setLoadedSessionKey(sessionKey);
         });
         return () => {
             cancelled = true;
