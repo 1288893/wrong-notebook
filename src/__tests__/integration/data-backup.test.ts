@@ -223,9 +223,9 @@ describe('数据导出后再导入（真实 SQLite）', () => {
         expect(await database.knowledgeTag.count({ where: { name: '我的句式笔记' } })).toBe(1);
     });
 
-    it('导出文件使用第 20 版格式，包含 tagSet、练习生成题、试卷配图与空的 extensions', async () => {
+    it('导出文件使用第 21 版格式，包含 tagSet、练习生成题、试卷配图与空的 extensions', async () => {
         const backup = await exportBackup();
-        expect(backup.version).toBe(20);
+        expect(backup.version).toBe(21);
         expect(backup.extensions).toEqual({});
         expect(backup.paperGroups).toContainEqual(expect.objectContaining({ id: 'group-b', key: 'b', name: 'B卷' }));
         expect(backup.systemTags).toBeDefined();
@@ -965,7 +965,7 @@ describe('数据导出后再导入（真实 SQLite）', () => {
         expect(response.status).toBe(200);
         const compressed = Buffer.from(await response.arrayBuffer());
         expect([compressed[0], compressed[1]]).toEqual([0x1f, 0x8b]);
-        expect(JSON.parse(gunzipSync(compressed).toString('utf8')).version).toBe(20);
+        expect(JSON.parse(gunzipSync(compressed).toString('utf8')).version).toBe(21);
 
         await clearUserData();
         const imported = await IMPORT(new Request('http://localhost/api/import', {
