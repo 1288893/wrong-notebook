@@ -52,7 +52,7 @@ async function handlePostInner(req: Request, { user }: AuthenticatedContext) {
         if (!parsed.success) {
             return badRequest("errorItemId is required");
         }
-        const { errorItemId, language, difficulty, source, bankId } = parsed.data;
+        const { errorItemId, language, difficulty, source, bankId, tier } = parsed.data;
 
         const errorItemWithSubject = await prisma.errorItem.findUnique({
             where: { id: errorItemId },
@@ -133,7 +133,8 @@ async function handlePostInner(req: Request, { user }: AuthenticatedContext) {
                     language,
                     difficulty || 'medium',
                     selected.question.gradeSemester,
-                    selected.question.figureSvg
+                    selected.question.figureSvg,
+                    tier ?? 'basic'
                 );
                 similarQuestion.subject = selected.question.subject;
                 return { kind: 'ok' as const, question: similarQuestion };
@@ -156,7 +157,8 @@ async function handlePostInner(req: Request, { user }: AuthenticatedContext) {
                     language,
                     difficulty || 'medium',
                     errorItemWithSubject.gradeSemester,
-                    errorItemWithSubject.figureSvg
+                    errorItemWithSubject.figureSvg,
+                    tier ?? 'basic'
                 )
             );
 

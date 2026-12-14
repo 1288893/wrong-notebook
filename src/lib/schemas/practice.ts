@@ -9,6 +9,8 @@ export const generatePracticeSchema = z.object({
     difficulty: z.enum(DIFFICULTIES).optional(),
     // ai 按错题生成变式题；bank 按知识点从已导入的真题库选题；bankVariant 先选题库题目，再据此生成变式题
     source: z.enum(["ai", "bank", "bankVariant"]).optional(),
+    // V3 变式层次：基础 / 条件 / 综合
+    tier: z.enum(["basic", "condition", "comprehensive"]).optional(),
     bankId: z.string().trim().min(1).optional(),
 });
 

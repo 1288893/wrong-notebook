@@ -90,6 +90,18 @@ function PracticeContent() {
                                 <span>{t.app.practiceProblem}</span>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <PracticeSourcePicker value={session.source} onChange={session.setSource} disabled={loading} />
+                                    <select
+                                        value={session.variantTier}
+                                        onChange={(event) => session.setVariantTier(event.target.value as 'basic' | 'condition' | 'comprehensive')}
+                                        disabled={loading}
+                                        aria-label="变式层次"
+                                        title="变式层次"
+                                        className="h-8 rounded-md border border-border bg-background px-2 text-xs"
+                                    >
+                                        <option value="basic">基础变式</option>
+                                        <option value="condition">条件变式</option>
+                                        <option value="comprehensive">综合变式</option>
+                                    </select>
                                     <DifficultySelect value={session.difficulty} onChange={session.setDifficulty} disabled={loading} />
                                     <GenerateButton loading={loading} onClick={session.generateQuestion} regenerate />
                                 </div>

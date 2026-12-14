@@ -1,11 +1,13 @@
 import "server-only";
 
-import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult, TutorReplyInput, ExplainStepInput, TutorSuggestInput, BoardSummaryInput, HandwritingGradeInput, HandwritingResult } from "./types";
+import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult, TutorReplyInput, ExplainStepInput, TutorSuggestInput, BoardSummaryInput, HandwritingGradeInput, HandwritingResult, TutorAnalysisInput } from "./types";
 import type { LatexFixInput, LatexFixResult } from './latex-fix';
 import type { QuestionSplitInput, QuestionSplitResult } from './question-split';
 import type { TextFixInput, TextFixResult } from './text-fix';
-import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest, generateTutorRequest, generateExplainStepRequest, generateSuggestQuestionsRequest, generateBoardSummaryRequest, generateHandwritingGradeRequest, generateHandwritingTranscribeRequest } from './prompt-requests';
+import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest, generateTutorRequest, generateExplainStepRequest, generateSuggestQuestionsRequest, generateBoardSummaryRequest, generateHandwritingGradeRequest, generateHandwritingTranscribeRequest, generateTutorAnalysisRequest } from './prompt-requests';
 import { normalizeHandwritingGrade, normalizeTranscriptOnly } from './handwriting';
+import { normalizeTutorAnalysis } from './tutor-analysis';
+import type { TutorAnalysis } from './tutor-analysis';
 import { parseNarration, sanitizeSvgAnimation } from '../svg-animation';
 import type { NarrationSegment } from '../svg-animation';
 import { parseLatexFix } from './latex-fix';
@@ -219,12 +221,12 @@ export abstract class BaseAIProvider implements AIService {
         }
     }
 
-    async generateSimilarQuestion(originalQuestion: string, knowledgePoints: string[], language: 'zh' | 'en' = 'zh', difficulty: DifficultyLevel = 'medium', gradeSemester?: string | null, originalFigureSvg?: string | null): Promise<ParsedQuestion> {
+    async generateSimilarQuestion(originalQuestion: string, knowledgePoints: string[], language: 'zh' | 'en' = 'zh', difficulty: DifficultyLevel = 'medium', gradeSemester?: string | null, originalFigureSvg?: string | null, tier: 'basic' | 'condition' | 'comprehensive' = 'basic'): Promise<ParsedQuestion> {
         const config = getAppConfig();
         const systemPrompt = generateSimilarQuestionRequest(language, originalQuestion, knowledgePoints, difficulty, {
             customTemplate: config.prompts?.similar,
             originalFigureSvg,
-        }, gradeSemester);
+        }, gradeSemester, tier);
         const userPrompt = systemPrompt.user;
 
         logger.info({ provider: this.providerName, difficulty, language }, 'Generate Similar Question Request');
@@ -362,6 +364,26 @@ export abstract class BaseAIProvider implements AIService {
             this.handleError(error);
             throw error;
         }
+    }
+
+    /**
+     * V3：讲题前的结构化教学分析（TSE）。失败返回 null，讲解自动降级为原有提示词。
+     */
+    async analyzeTutorProblem(input: TutorAnalysisInput): Promise<TutorAnalysis | null> {
+        const prompt = generateTutorAnalysisRequest(input);
+        let lastError: unknown = null;
+        for (let attempt = 1; attempt <= 2; attempt += 1) {
+            try {
+                const text = await this.run({ task: 'analyze', system: prompt.system, user: prompt.user });
+                const analysis = normalizeTutorAnalysis(extractJsonObject(text));
+                if (analysis) return analysis;
+                lastError = new Error('AI_TUTOR_ANALYSIS_INVALID');
+            } catch (error) {
+                lastError = error;
+            }
+        }
+        logger.warn({ error: lastError }, 'Tutor analysis unavailable, falling back to base prompt');
+        return null;
     }
 
     /**

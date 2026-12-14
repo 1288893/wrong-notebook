@@ -11,6 +11,7 @@ import { consumeAiQuota } from "@/lib/ai-quota";
 import { getAppConfig } from "@/lib/config";
 import { resolveVendorConfig } from "@/lib/ai/vendor-presets";
 import type { TutorReplyInput } from "@/lib/ai/types";
+import { normalizeTutorAnalysis } from "@/lib/ai/tutor-analysis";
 
 const logger = createLogger('api:tutor:chat');
 
@@ -32,6 +33,17 @@ const bodySchema = z.object({
     message: z.string().trim().min(1).max(4000),
     history: z.array(historyItemSchema).max(40).optional(),
     language: z.enum(['zh', 'en']).optional(),
+    /** V3：TSE 分析结果（服务端会重新校验结构，非法则忽略） */
+    analysis: z.unknown().optional(),
+    /** V3：当前提示等级 1~5 */
+    hintLevel: z.number().int().min(1).max(5).optional(),
+    /** V3：教学深度 */
+    teachingDifficulty: z.enum(['basic', 'medium', 'advanced']).optional(),
+    /** V3：跨模式教学进度 */
+    progress: z.object({
+        completedSteps: z.array(z.string().max(500)).max(20),
+        currentObstacle: z.string().max(500),
+    }).optional(),
 });
 
 /** 每块回填的字数：控制前端渲染频率，避免一次塞太多 */
@@ -167,6 +179,10 @@ async function handlePost(req: Request, { user }: AuthenticatedContext) {
                     knowledgePoints: item.tags.map((tag) => tag.name),
                     history: body.history ?? [],
                     message: body.message,
+                    ...(body.analysis ? { tutorAnalysis: normalizeTutorAnalysis(body.analysis) } : {}),
+                    ...(body.hintLevel ? { hintLevel: body.hintLevel } : {}),
+                    ...(body.teachingDifficulty ? { teachingDifficulty: body.teachingDifficulty } : {}),
+                    ...(body.progress ? { progress: body.progress } : {}),
                 };
                 // 先尝试逐 token 流式；失败时回退到非流式后分块下发
                 let reply = await streamFromDeepSeek(input, (delta) => send('delta', { text: delta }));

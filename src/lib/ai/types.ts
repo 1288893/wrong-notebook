@@ -41,6 +41,8 @@ export interface SolutionsResult {
 /** 老师讲解的范围：题目 / 参考答案 / 解析 / 三种解题方法 */
 export type TutorScope = 'question' | 'answer' | 'analysis' | 'solutions';
 
+import type { TutorAnalysis, TeachingDifficulty } from './tutor-analysis';
+
 export interface TutorReplyInput {
     /** 本轮讲解范围，决定提示词侧重 */
     scope: TutorScope;
@@ -56,6 +58,26 @@ export interface TutorReplyInput {
     knowledgePoints?: readonly string[];
     history?: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>;
     message: string;
+    /** V3：结构化的教学分析（TSE），有则按分析组织讲解 */
+    tutorAnalysis?: TutorAnalysis | null;
+    /** V3：当前提示等级 1~5（苏格拉底模式） */
+    hintLevel?: number;
+    /** V3：教学深度 */
+    teachingDifficulty?: TeachingDifficulty;
+    /** V3：跨模式共享的教学进度 */
+    progress?: { completedSteps: string[]; currentObstacle: string } | null;
+}
+
+/** V3：TSE 分析输入 */
+export interface TutorAnalysisInput {
+    language: 'zh' | 'en';
+    questionText: string;
+    answerText?: string | null;
+    analysis?: string | null;
+    gradeSemester?: string | null;
+    subject?: string | null;
+    questionType?: string | null;
+    knowledgePoints?: readonly string[];
 }
 
 /** 「老师讲解」的引导问题输入 */
@@ -207,7 +229,7 @@ export interface AIService {
     recognizeGrade(questionText: string): Promise<string | null>;
     analyzeImage(imageBase64: string, mimeType?: string, language?: 'zh' | 'en', grade?: GradeLevel | null, subject?: string | null, gradeSemester?: string | null, candidateTags?: CandidateTags, referenceText?: string | null): Promise<ParsedQuestionFromSchema>;
     /** originalFigureSvg：原题的 SVG 配图，新题需要配图时据此重新绘制 */
-    generateSimilarQuestion(originalQuestion: string, knowledgePoints: string[], language?: 'zh' | 'en', difficulty?: DifficultyLevel, gradeSemester?: string | null, originalFigureSvg?: string | null): Promise<ParsedQuestionFromSchema>;
+    generateSimilarQuestion(originalQuestion: string, knowledgePoints: string[], language?: 'zh' | 'en', difficulty?: DifficultyLevel, gradeSemester?: string | null, originalFigureSvg?: string | null, tier?: 'basic' | 'condition' | 'comprehensive'): Promise<ParsedQuestionFromSchema>;
     /** 根据题目图片单独重绘配图 */
     generateFigureSvg(imageBase64: string, mimeType: string, questionText?: string | null): Promise<FigureResult>;
     reanswerQuestion(questionText: string, language?: 'zh' | 'en', subject?: string | null, imageBase64?: string, gradeSemester?: string | null, candidateTags?: CandidateTags, context?: ReanswerContext): Promise<ReanswerQuestionResult>;
@@ -223,6 +245,8 @@ export interface AIService {
     summarizeBoard(input: BoardSummaryInput): Promise<string>;
     /** 手写作答：识别步骤并按评分点判分（失败时回退为只识别文字） */
     gradeHandwriting(input: HandwritingGradeInput): Promise<HandwritingResult>;
+    /** V3：讲题前的结构化教学分析（TSE），失败返回 null 由上层降级 */
+    analyzeTutorProblem(input: TutorAnalysisInput): Promise<TutorAnalysis | null>;
     analyzeForGeogebra(questionText: string, answerText: string, analysis: string, previousErrors?: string): Promise<GeogebraAnalysisResult>;
     /** 只修复各字段中的 LaTeX 语法，返回 AI 修复后的字段内容 */
     fixLatex(input: LatexFixInput): Promise<LatexFixResult>;

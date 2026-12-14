@@ -12,6 +12,20 @@ import type { RecordedAudio } from "@/lib/hooks/use-audio-recorder";
 import { audioBlobToWav, primeAudioContext } from "@/lib/audio/wav-encode";
 import { loadTutorSession, saveTutorSession } from "@/lib/tutor/session-store";
 import type { TutorMessage, TutorMode } from "@/lib/tutor/session-store";
+import type { TutorAnalysis, TeachingDifficulty } from "@/lib/ai/tutor-analysis";
+
+/** 提示等级低时：学生说不会/不知道就升一级；连续两次无法推进也升一级 */
+const HINT_INCREASE_PATTERN = /不会|不知道|没思路|不懂|还是不明白|想不出|做不出|没想法|不会做/;
+/** V3 快捷教学动作 */
+const V3_ACTIONS = [
+    { label: '给我提示', message: '给我一个提示，先不要给答案。' },
+    { label: '加强提示', message: '我还是不太会，请把提示再具体一点，但先不要给答案。' },
+    { label: '关键突破口', message: '这道题的关键突破口是什么？为什么？请先不要给完整答案。' },
+    { label: '换一种解法', message: '请换一种与刚才不同的解法讲讲。' },
+    { label: '检查我的思路', message: '请检查我写的解题思路有没有逻辑漏洞、漏条件或等价性问题。' },
+    { label: '总结本题', message: '请总结这道题的核心方法与可迁移的结论。' },
+    { label: '举一反三', message: '请给出基础、条件、综合三个层次的变式题，先不要给答案。' },
+];
 
 interface TutorPanelProps {
     errorItemId: string;
@@ -127,6 +141,14 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
     const [loadedSessionKey, setLoadedSessionKey] = useState<string | null>(null);
     /** 正在整理当前对话 */
     const [summarizing, setSummarizing] = useState(false);
+    /** V3：TSE 教学分析（每道题一次，缓存复用） */
+    const [analysis, setAnalysis] = useState<TutorAnalysis | null>(null);
+    /** V3：提示等级（1~5，跨讲法共享，切模式不丢） */
+    const [hintLevel, setHintLevel] = useState(1);
+    /** V3：教学深度 */
+    const [teachingDifficulty, setTeachingDifficulty] = useState<TeachingDifficulty>('medium');
+    /** 跨讲法共享的进度 key（不含 mode） */
+    const progressKey = `${errorItemId}:${scope}${sessionId ? `:${sessionId}` : ''}`;
     /** 三种解法标签固定置顶的两个问题 */
     const fixedSolutionStarters = [
         '3 种解法的优势对比：为什么重点推荐第一种？',
@@ -275,6 +297,9 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
                     ...(questionText ? { questionText } : {}),
                     ...(answerText ? { answerText } : {}),
                     mode: latestRef.current.mode,
+                    ...(analysis ? { analysis } : {}),
+                    ...(latestRef.current.mode === 'hint' ? { hintLevel } : {}),
+                    teachingDifficulty,
                     message: text,
                     language,
                     history: history.map(({ role, content }) => ({ role, content })),
@@ -335,11 +360,15 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
             streamingRef.current = false;
             setStreaming(false);
         }
-    }, [errorItemId, scope, contextText, questionText, answerText, language, requestSuggestions, t.tutor.failed, t.tutor.quota]);
+    }, [errorItemId, scope, contextText, questionText, answerText, language, requestSuggestions, t.tutor.failed, t.tutor.quota, analysis, hintLevel, teachingDifficulty]);
 
     /** 把一句话作为学生提问发送（开场问题与追问点击都走这里） */
     const ask = useCallback(async (text: string) => {
         if (streamingRef.current || transcribing) return;
+        // V3：思路引导中，学生表示不会/要求加强提示 → 提示等级 +1（最多 L5）
+        if (latestRef.current.mode === 'hint' && HINT_INCREASE_PATTERN.test(text)) {
+            setHintLevel((level) => Math.min(5, level + 1));
+        }
         const history: ChatMessage[] = [...latestRef.current.messages, { id: nextMessageId(), role: 'user', content: text }];
         setMessages(history);
         await streamTutor(text, history);
@@ -492,6 +521,75 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
         };
     }, [open, sessionKey]);
 
+    // V3：读取提示等级（跨讲法共享）与教学深度
+    useEffect(() => {
+        if (!open) return;
+        try {
+            const saved = sessionStorage.getItem(`tutor-progress:${progressKey}`);
+            const savedLevel = saved ? Math.min(5, Math.max(1, Number(saved) || 1)) : 1;
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- 打开面板时读取本机教学进度
+            setHintLevel(savedLevel);
+            const difficulty = localStorage.getItem('tutor-difficulty');
+            if (difficulty === 'basic' || difficulty === 'medium' || difficulty === 'advanced') {
+                setTeachingDifficulty(difficulty);
+            }
+        } catch {
+            // 读取失败时用默认值
+        }
+    }, [open, progressKey]);
+
+    useEffect(() => {
+        if (!open) return;
+        try {
+            sessionStorage.setItem(`tutor-progress:${progressKey}`, String(hintLevel));
+        } catch {
+            // 隐私模式写不进去时只保留在内存
+        }
+    }, [hintLevel, progressKey, open]);
+
+    // V3：TSE 教学分析，每道题生成一次并缓存；失败不影响讲解
+    useEffect(() => {
+        if (!open || analysis) return;
+        const cacheKey = `tutor-analysis-v1:${progressKey}`;
+        try {
+            const cached = sessionStorage.getItem(cacheKey);
+            if (cached) {
+                // eslint-disable-next-line react-hooks/set-state-in-effect -- 读取本机缓存的教学分析
+                setAnalysis(JSON.parse(cached) as TutorAnalysis);
+                return;
+            }
+        } catch {
+            // 缓存损坏则重新请求
+        }
+        let cancelled = false;
+        void fetch('/api/tutor/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                errorItemId,
+                scope,
+                ...(questionText ? { questionText } : {}),
+                ...(answerText ? { answerText } : {}),
+                ...(contextText ? { contextText } : {}),
+                language,
+            }),
+        })
+            .then((response) => (response.ok ? response.json() : null))
+            .then((data: { analysis?: TutorAnalysis | null } | null) => {
+                if (cancelled || !data?.analysis) return;
+                setAnalysis(data.analysis);
+                try {
+                    sessionStorage.setItem(cacheKey, JSON.stringify(data.analysis));
+                } catch {
+                    // 忽略缓存失败
+                }
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [open, analysis, errorItemId, scope, questionText, answerText, contextText, language, progressKey]);
+
     // 打开且还没有对话时，生成 3 个针对本标签的开场问题（同标签缓存，不重复请求）；有预设快捷问题时不再请求
     useEffect(() => {
         if (!open || messages.length > 0 || quickAsks?.length) return;
@@ -618,6 +716,25 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
                         >
                             {t.tutor.modeHint}
                         </Button>
+                        <select
+                            value={teachingDifficulty}
+                            onChange={(event) => {
+                                const next = event.target.value as TeachingDifficulty;
+                                setTeachingDifficulty(next);
+                                try {
+                                    localStorage.setItem('tutor-difficulty', next);
+                                } catch {
+                                    // 写不进去时仅本次生效
+                                }
+                            }}
+                            aria-label="教学深度"
+                            title="教学深度"
+                            className="h-8 rounded-md border border-border bg-background px-2 text-xs"
+                        >
+                            <option value="basic">基础</option>
+                            <option value="medium">适中</option>
+                            <option value="advanced">深入</option>
+                        </select>
                         <Button
                             type="button"
                             size="sm"
@@ -686,6 +803,18 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
                 </div>
 
                 <div className="border-t p-3">
+                    <div className="mb-2 flex flex-wrap gap-1.5">
+                        {V3_ACTIONS.map((action) => (
+                            <button
+                                key={action.label}
+                                type="button"
+                                className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted"
+                                onClick={() => void ask(action.message)}
+                            >
+                                {action.label}
+                            </button>
+                        ))}
+                    </div>
                     {quickAsks && quickAsks.length > 0 && (
                         <div className="mb-2 flex flex-wrap gap-1.5">
                             {quickAsks.map((item) => (

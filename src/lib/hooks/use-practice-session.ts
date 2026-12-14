@@ -55,6 +55,8 @@ export function usePracticeSession(errorItemId: string | null) {
     const [difficulty, setDifficulty] = useState<PracticeDifficulty>("medium");
     // 出题来源：ai 按错题生成变式题，bank 从真题库按知识点选题，bankVariant 先选题库题目再生成变式题
     const [source, setSource] = useState<PracticeSource>('ai');
+    /** V3 变式层次：基础 / 条件 / 综合 */
+    const [variantTier, setVariantTier] = useState<'basic' | 'condition' | 'comprehensive'>('basic');
     // 生成当前题目时使用的难度（下拉框改动后不影响已生成题目的记录）
     const [generatedDifficulty, setGeneratedDifficulty] = useState<string>("medium");
     // 每生成一道新题递增，用于重置结果卡片
@@ -160,6 +162,7 @@ export function usePracticeSession(errorItemId: string | null) {
                 language,
                 difficulty,
                 source,
+                tier: variantTier,
             }, { timeout, recoverable: true });
             setQuestion(data);
             setGeneratedDifficulty(difficulty);
@@ -295,6 +298,7 @@ export function usePracticeSession(errorItemId: string | null) {
         question, loading: loading || !!taskRunning, loadingCached, error, generatedAt,
         difficulty, setDifficulty, generatedDifficulty, questionVersion,
         source, setSource,
+        variantTier, setVariantTier,
         userAnswer, setUserAnswer, notes, setNotes,
         voiceBlob, setVoiceBlob,
         handwriting, gradeHandwriting, regradeHandwriting,

@@ -10,8 +10,9 @@ import {
     SVG_ANIMATION_REQUEST, SVG_NARRATION_REQUEST,
 } from './prompts';
 import type { FigureCanvas, PromptOptions, PromptRequest, LatexFixField } from './prompts';
-import type { AnswerGradingInput, GradeLevel, MasteryEvaluationInput, TagSuggestionInput, TutorReplyInput, ExplainStepInput, TutorSuggestInput, BoardSummaryInput, HandwritingGradeInput } from './types';
+import type { AnswerGradingInput, GradeLevel, MasteryEvaluationInput, TagSuggestionInput, TutorReplyInput, ExplainStepInput, TutorSuggestInput, BoardSummaryInput, HandwritingGradeInput, TutorAnalysisInput } from './types';
 import type { LatexFixInput } from './latex-fix';
+import { generateTutorAnalysisPrompt } from './prompts/v3/tse';
 import type { QuestionSplitInput } from './question-split';
 import { splitImagePages } from './question-split';
 import type { TextFixInput } from './text-fix';
@@ -77,11 +78,12 @@ export function generateAnalyzeRequest(language: 'zh' | 'en', grade?: GradeLevel
     return { ...request, system: `${REFERENCE_TEXT_INSTRUCTION_ZH}\n\n${request.system}` };
 }
 
-export function generateSimilarQuestionRequest(language: 'zh' | 'en', originalQuestion: string, knowledgePoints: string[], difficulty: 'easy' | 'medium' | 'hard' | 'harder' = 'medium', options: PromptOptions = {}, gradeSemester?: string | null): PromptRequest {
+export function generateSimilarQuestionRequest(language: 'zh' | 'en', originalQuestion: string, knowledgePoints: string[], difficulty: 'easy' | 'medium' | 'hard' | 'harder' = 'medium', options: PromptOptions = {}, gradeSemester?: string | null, tier: 'basic' | 'condition' | 'comprehensive' = 'basic'): PromptRequest {
     const safeDifficulty = ['easy', 'medium', 'hard', 'harder'].includes(difficulty) ? difficulty : 'medium';
+    const safeTier = ['basic', 'condition', 'comprehensive'].includes(tier) ? tier : 'basic';
     return createPromptRequest(
-        generateSimilarQuestionPrompt(language, ref('originalQuestion'), [ref('knowledgePoints')], safeDifficulty, referenceOptions(options), safeGrade(gradeSemester)),
-        { originalQuestion, knowledgePoints, difficulty: safeDifficulty, gradeSemester, tagOptions: inputOptions(options) },
+        generateSimilarQuestionPrompt(language, ref('originalQuestion'), [ref('knowledgePoints')], safeDifficulty, referenceOptions(options), safeGrade(gradeSemester), safeTier),
+        { originalQuestion, knowledgePoints, difficulty: safeDifficulty, gradeSemester, tier: safeTier, tagOptions: inputOptions(options) },
     );
 }
 
@@ -230,7 +232,16 @@ export function generateTextFixRequest(input: TextFixInput): PromptRequest {
 /** 讲题模式的一轮请求：题目、历史与这句话都放在 data 里 */
 export function generateTutorRequest(input: TutorReplyInput): PromptRequest {
     return createPromptRequest(
-        `${generateTutorPrompt(input.language)}\n\n${TUTOR_SCOPE_RULES[input.scope]}`,
+        `${generateTutorPrompt(input.language, {
+            analysis: input.tutorAnalysis ?? null,
+            hintLevel: input.hintLevel,
+            difficulty: input.teachingDifficulty,
+            progress: input.progress ? {
+                completedSteps: input.progress.completedSteps,
+                currentObstacle: input.progress.currentObstacle,
+                hintLevel: input.hintLevel ?? 1,
+            } : null,
+        })}\n\n${TUTOR_SCOPE_RULES[input.scope]}`,
         {
             mode: input.mode,
             scope: input.scope,
@@ -243,8 +254,27 @@ export function generateTutorRequest(input: TutorReplyInput): PromptRequest {
             knowledgePoints: [...(input.knowledgePoints ?? [])],
             history: (input.history ?? []).map(({ role, content }) => ({ role, content })),
             message: input.message,
+            ...(typeof input.hintLevel === 'number' ? { hintLevel: input.hintLevel } : {}),
+            ...(input.teachingDifficulty ? { teachingDifficulty: input.teachingDifficulty } : {}),
         },
         '请按系统规则回答学生这一轮的话，只输出回答正文。',
+    );
+}
+
+/** V3：TSE 教学分析请求（只输出 JSON） */
+export function generateTutorAnalysisRequest(input: TutorAnalysisInput): PromptRequest {
+    return createPromptRequest(
+        generateTutorAnalysisPrompt(input.language),
+        {
+            questionText: input.questionText,
+            ...(input.answerText ? { referenceAnswer: input.answerText } : {}),
+            ...(input.analysis ? { referenceAnalysis: input.analysis } : {}),
+            subject: safeSubject(input.subject) || null,
+            gradeSemester: safeGrade(input.gradeSemester),
+            questionType: input.questionType || null,
+            knowledgePoints: [...(input.knowledgePoints ?? [])],
+        },
+        '请按系统规则只输出 JSON。',
     );
 }
 

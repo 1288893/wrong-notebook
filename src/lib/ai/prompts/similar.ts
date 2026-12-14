@@ -91,13 +91,17 @@ export const GENERATED_QUESTION_RULES = `【生成题目的必守规则（适用
 - answer_text 必须给出具体答案或结论，不能只给选项字母；analysis 给出对应的解题过程。
 - 返回前检查题干，删除题号和分值，确认没有选项、答案泄漏或缺失的必要条件。`;
 
+/** V3 举一反三的三个层次：基础 / 条件 / 综合 */
+export type PracticeVariantTier = 'basic' | 'condition' | 'comprehensive';
+
 export function generateSimilarQuestionPrompt(
   language: 'zh' | 'en',
   originalQuestion: string,
   knowledgePoints: string[],
   difficulty: 'easy' | 'medium' | 'hard' | 'harder' = 'medium',
   options?: PromptOptions,
-  gradeSemester?: string | null
+  gradeSemester?: string | null,
+  tier: PracticeVariantTier = 'basic'
 ): string {
   const langInstruction = generateFieldLanguageInstruction(language, true);
 
@@ -108,12 +112,18 @@ export function generateSimilarQuestionPrompt(
     'harder': "Make the new question MUCH HARDER (Challenge Level). Require deeper understanding and multi-step reasoning."
   }[difficulty];
 
+  const tierInstruction = {
+    'basic': '【变式层次：基础变式】只改变数字、简单参数或表达形式，核心解题方法保持不变，用来确认学生掌握原题的基本方法。',
+    'condition': '【变式层次：条件变式】必须改变关键条件或条件之间的关系（不能只是更换数字），使原题方法可能不再直接适用，学生需要重新判断条件、识别适用性；题目仍需条件完整、结论明确、可解。',
+    'comprehensive': '【变式层次：综合变式】把原题的核心方法与其他知识模块结合，学生需要重新识别考点、寻找突破口并选择策略；难度可高于原题，但必须符合当前学段。',
+  }[tier];
+
   const template = options?.customTemplate || DEFAULT_SIMILAR_TEMPLATE;
 
   const prompt = replaceVariables(template, {
     figure_instruction: generateSimilarFigureInstruction(options?.originalFigureSvg),
     difficulty_level: difficulty.toUpperCase(),
-    difficulty_instruction: difficultyInstruction,
+    difficulty_instruction: `${difficultyInstruction}\n${tierInstruction}`,
     language_instruction: langInstruction,
     original_question: originalQuestion,
     knowledge_points: knowledgePoints.join(", "),
