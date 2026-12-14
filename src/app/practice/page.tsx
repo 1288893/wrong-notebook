@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Loader2, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,8 @@ import { VoiceInputButton } from "@/components/voice-input-button";
 import { VoiceAnswerRecorder } from "@/components/voice-answer-recorder";
 import { Whiteboard } from "@/components/whiteboard/whiteboard";
 import { HandwritingCard } from "@/components/practice/handwriting-card";
+import { TutorPanel } from "@/components/tutor/tutor-panel";
+import { HINT_ASKS } from "@/lib/practice/hint-asks";
 
 export const dynamic = 'force-dynamic';
 
@@ -37,6 +39,7 @@ function PracticeContent() {
     const { t, language } = useLanguage();
     usePageTitle(t.practice.title);
     const session = usePracticeSession(errorItemId);
+    const [tutorOpen, setTutorOpen] = useState(false);
     const { question, loading } = session;
 
     if (!errorItemId) {
@@ -101,8 +104,27 @@ function PracticeContent() {
                             <RatingBadge difficulty={session.generatedDifficulty} className="mb-2" />
                             <MarkdownRenderer content={question.questionText} className="font-medium" />
                             <QuestionFigure svg={question.figureSvg} />
+                            <div className="mt-3 flex justify-end">
+                                <button type="button" className="text-sm text-primary hover:underline" onClick={() => setTutorOpen(true)}>
+                                    {t.practice.viewHints}
+                                </button>
+                            </div>
                         </CardContent>
                     </Card>
+
+                    <TutorPanel
+                        errorItemId={errorItemId}
+                        scope="question"
+                        initialMode="hint"
+                        questionText={question.questionText}
+                        answerText={question.answerText}
+                        contextText={question.analysis}
+                        quickAsks={HINT_ASKS}
+                        autoAsk={HINT_ASKS[0].message}
+                        sessionId={`practice-${session.generatedAt ?? session.questionVersion}`}
+                        open={tutorOpen}
+                        onClose={() => setTutorOpen(false)}
+                    />
 
                     <Card className="border-blue-200">
                         <CardHeader>

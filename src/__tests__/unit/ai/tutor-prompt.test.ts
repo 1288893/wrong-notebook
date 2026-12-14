@@ -27,6 +27,12 @@ describe('generateTutorRequest', () => {
         expect(request.system).toContain('绝对不要给出最终答案');
     });
 
+    it('思路引导包含三种思路的定义（重点推荐/一般/基本）', () => {
+        expect(request.system).toContain('重点推荐思路引导');
+        expect(request.system).toContain('一般思路引导');
+        expect(request.system).toContain('基本思路引导');
+    });
+
     it('scope 决定讲解范围：解析范围要求逐步讲前因后果', () => {
         expect(request.system).toContain('本轮讲解范围：解析');
         expect(request.system).toContain('前因后果');

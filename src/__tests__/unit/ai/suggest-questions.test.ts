@@ -19,6 +19,8 @@ describe('generateSuggestQuestionsRequest', () => {
         expect(request.system).toContain('followups');
         expect(request.system).toContain('{"questions"');
         expect(request.system).toContain('3 个');
+        expect(request.system).toContain('LaTeX');
+        expect(request.system).toContain('$');
     });
 
     it('范围、类型与题目内容通过 data 传入', () => {

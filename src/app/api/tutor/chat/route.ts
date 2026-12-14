@@ -26,6 +26,9 @@ const bodySchema = z.object({
     scope: z.enum(['question', 'answer', 'analysis', 'solutions']).optional(),
     /** 当前标签的正文（解析或三种解法全文），用于让老师按这段内容讲 */
     contextText: z.string().max(40000).optional(),
+    questionText: z.string().trim().min(1).max(40000).optional(),
+    /** 智能练习等场景覆盖参考答案（默认用错题原答案） */
+    answerText: z.string().max(40000).optional(),
     message: z.string().trim().min(1).max(4000),
     history: z.array(historyItemSchema).max(40).optional(),
     language: z.enum(['zh', 'en']).optional(),
@@ -128,7 +131,8 @@ async function handlePost(req: Request, { user }: AuthenticatedContext) {
     if (!item || item.userId !== user.id) {
         return notFound("Question not found");
     }
-    const questionText = item.questionText;
+    const questionText = body.questionText?.trim() || item.questionText;
+    const answerText = body.answerText ?? item.answerText;
     if (!questionText?.trim()) {
         return badRequest("NO_QUESTION_TEXT");
     }
@@ -155,7 +159,7 @@ async function handlePost(req: Request, { user }: AuthenticatedContext) {
                     scope: body.scope ?? 'question',
                     language,
                     questionText,
-                    answerText: item.answerText,
+                    answerText,
                     analysis: body.contextText ?? item.analysis,
                     subject,
                     gradeSemester: item.gradeSemester,

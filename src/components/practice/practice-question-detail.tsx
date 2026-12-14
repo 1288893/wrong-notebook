@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { ArrowLeft, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +17,8 @@ import { VoiceInputButton } from "@/components/voice-input-button";
 import { VoiceAnswerRecorder } from "@/components/voice-answer-recorder";
 import { Whiteboard } from "@/components/whiteboard/whiteboard";
 import { HandwritingCard } from "@/components/practice/handwriting-card";
+import { TutorPanel } from "@/components/tutor/tutor-panel";
+import { HINT_ASKS } from "@/lib/practice/hint-asks";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePracticeQuestionSession } from "@/lib/hooks/use-practice-question-session";
 
@@ -27,6 +30,7 @@ interface PracticeQuestionDetailViewProps {
 export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetailViewProps) {
     const { t, language } = useLanguage();
     const session = usePracticeQuestionSession(questionId);
+    const [tutorOpen, setTutorOpen] = useState(false);
     const { detail, question } = session;
 
     if (session.loading) {
@@ -68,8 +72,31 @@ export function PracticeQuestionDetailView({ questionId }: PracticeQuestionDetai
                     </p>
                     <MarkdownRenderer content={question.questionText} className="font-medium" />
                     <QuestionFigure svg={question.figureSvg} />
+                    {detail.errorItem?.id && (
+                        <div className="mt-3 flex justify-end">
+                            <button type="button" className="text-sm text-primary hover:underline" onClick={() => setTutorOpen(true)}>
+                                {t.practice.viewHints}
+                            </button>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
+
+            {detail.errorItem?.id && (
+                <TutorPanel
+                    errorItemId={detail.errorItem.id}
+                    scope="question"
+                    initialMode="hint"
+                    questionText={question.questionText}
+                    answerText={question.answerText}
+                    contextText={question.analysis}
+                    quickAsks={HINT_ASKS}
+                    autoAsk={HINT_ASKS[0].message}
+                    sessionId={`practice-${detail.id}`}
+                    open={tutorOpen}
+                    onClose={() => setTutorOpen(false)}
+                />
+            )}
 
             <Card className="border-blue-200">
                 <CardHeader>

@@ -19,6 +19,17 @@ interface TutorPanelProps {
     scope?: 'question' | 'answer' | 'analysis' | 'solutions';
     /** 当前标签的正文（解析或三种解法全文） */
     contextText?: string;
+    /** 覆盖题目与答案（智能练习的变式题不是原错题） */
+    questionText?: string;
+    answerText?: string;
+    /** 初次打开时的讲法，默认完整讲解 */
+    initialMode?: TutorMode;
+    /** 固定在输入框上方的快捷问题（如三种思路引导） */
+    quickAsks?: Array<{ label: string; message: string }>;
+    /** 打开后自动发送的快捷问题 */
+    autoAsk?: string;
+    /** 会话标识：同一错题的不同练习变式分开保存 */
+    sessionId?: string;
     open: boolean;
     onClose: () => void;
 }
@@ -37,6 +48,30 @@ function nextMessageId(): string {
 }
 
 type ChatMessage = TutorMessage & { audioUrl?: string };
+
+/** 引导问题按钮：内容用 Markdown 渲染，保证数学表达式正常显示 */
+function QuestionChip({ children, onClick, active }: { children: string; onClick: () => void; active?: boolean }) {
+    return (
+        <div
+            role="button"
+            tabIndex={0}
+            className={`cursor-pointer rounded-full border px-2.5 py-1 text-left text-xs ${
+                active
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-primary/30 bg-primary/5 text-foreground hover:bg-primary/10'
+            }`}
+            onClick={onClick}
+            onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onClick();
+                }
+            }}
+        >
+            <span className="inline-block [&_p]:my-0 [&_.markdown-content]:text-xs"><MarkdownRenderer content={children} /></span>
+        </div>
+    );
+}
 
 function parseSseBlocks(buffer: string): { rest: string; events: { event: string; data: string }[] } {
     const blocks = buffer.split('\n\n');
@@ -73,12 +108,12 @@ function mapHttpReason(status: number): string {
  * - 语音输入只有一条路：录音（MediaRecorder）→ /api/asr（DeepSeek）→ 自动发送。
  *   不再使用浏览器自带识别：它在 iOS 第三方浏览器上「对象存在但不工作」，且国内网络常不可用
  */
-export function TutorPanel({ errorItemId, scope = 'question', contextText, open, onClose }: TutorPanelProps) {
+export function TutorPanel({ errorItemId, scope = 'question', contextText, questionText, answerText, initialMode = 'full', quickAsks, autoAsk, sessionId, open, onClose }: TutorPanelProps) {
     const { t, language } = useLanguage();
     const [messages, setMessages] = useState<ChatMessage[]>([]);
-    const [mode, setMode] = useState<TutorMode>('full');
-    /** 每个标签、每种讲法各存一份对话：完整讲解与思路引导互不共用 */
-    const sessionKey = `${errorItemId}:${scope}:${mode}`;
+    const [mode, setMode] = useState<TutorMode>(initialMode);
+    /** 每个标签、每种讲法各存一份对话：完整讲解与思路引导互不共用；练习变式再加 sessionId 区分 */
+    const sessionKey = `${errorItemId}:${scope}:${mode}${sessionId ? `:${sessionId}` : ''}`;
     const [input, setInput] = useState('');
     const [streaming, setStreaming] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -95,9 +130,11 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
         '3 种解法的优势对比：为什么重点推荐第一种？',
         '使用瞪眼法解这个题，会比重点推荐的方法更快速更简便吗？',
     ];
-    const displayStarters = scope === 'solutions'
-        ? [...fixedSolutionStarters, ...starters.filter((question) => !fixedSolutionStarters.includes(question))].slice(0, 5)
-        : starters;
+    const displayStarters = quickAsks?.length
+        ? quickAsks.map((item) => item.label)
+        : scope === 'solutions'
+            ? [...fixedSolutionStarters, ...starters.filter((question) => !fixedSolutionStarters.includes(question))].slice(0, 5)
+            : starters;
     const listRef = useRef<HTMLDivElement>(null);
     /** 是否已经从 IndexedDB 读取过：避免首次挂载（open=false）把空会话写回去 */
     const loadedRef = useRef(false);
@@ -192,6 +229,8 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
                     scope,
                     kind,
                     ...(contextText ? { contextText } : {}),
+                    ...(questionText ? { questionText } : {}),
+                    ...(answerText ? { answerText } : {}),
                     ...(lastAnswer ? { lastAnswer } : {}),
                     language,
                 }),
@@ -202,7 +241,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
         } catch {
             return [];
         }
-    }, [errorItemId, scope, contextText, language]);
+    }, [errorItemId, scope, contextText, questionText, answerText, language]);
 
     /** 把一轮问题发给讲题接口，助手回复以 SSE 流式追加到最后一条消息 */
     const streamTutor = useCallback(async (text: string, history: ChatMessage[]) => {
@@ -231,6 +270,8 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
                     errorItemId,
                     scope,
                     ...(contextText ? { contextText } : {}),
+                    ...(questionText ? { questionText } : {}),
+                    ...(answerText ? { answerText } : {}),
                     mode: latestRef.current.mode,
                     message: text,
                     language,
@@ -292,7 +333,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
             streamingRef.current = false;
             setStreaming(false);
         }
-    }, [errorItemId, scope, contextText, language, requestSuggestions, t.tutor.failed, t.tutor.quota]);
+    }, [errorItemId, scope, contextText, questionText, answerText, language, requestSuggestions, t.tutor.failed, t.tutor.quota]);
 
     /** 把一句话作为学生提问发送（开场问题与追问点击都走这里） */
     const ask = useCallback(async (text: string) => {
@@ -301,6 +342,24 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
         setMessages(history);
         await streamTutor(text, history);
     }, [streamTutor, transcribing]);
+
+    // 打开时自动发送默认快捷问题（如「重点推荐思路引导」），同一会话只发一次
+    const autoAskedRef = useRef<string | null>(null);
+    useEffect(() => {
+        if (!open || !autoAsk) return;
+        if (mode !== initialMode) return;
+        if (autoAskedRef.current === sessionKey) return;
+        if (loadedKeyRef.current !== sessionKey) return;
+        autoAskedRef.current = sessionKey;
+        if (messages.length === 0) void ask(autoAsk);
+    }, [open, autoAsk, sessionKey, messages.length, ask, mode, initialMode]);
+
+    // 每次打开都回到入口要求的讲法（智能练习固定从思路引导进入）
+    useEffect(() => {
+        if (!open) return;
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- 打开面板时按入口重置讲法
+        if (mode !== initialMode) setMode(initialMode);
+    }, [open, initialMode, mode]);
 
     /** 语音消息：先显示语音气泡，再后台识别，识别完自动发给老师 */
     const sendVoice = useCallback(async (recorded: RecordedAudio) => {
@@ -430,9 +489,9 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
         };
     }, [open, sessionKey]);
 
-    // 打开且还没有对话时，生成 3 个针对本标签的开场问题（同标签缓存，不重复请求）
+    // 打开且还没有对话时，生成 3 个针对本标签的开场问题（同标签缓存，不重复请求）；有预设快捷问题时不再请求
     useEffect(() => {
-        if (!open || messages.length > 0) return;
+        if (!open || messages.length > 0 || quickAsks?.length) return;
         const cacheKey = `tutor-starters:${sessionKey}`;
         try {
             const cached = sessionStorage.getItem(cacheKey);
@@ -460,7 +519,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
         return () => {
             cancelled = true;
         };
-    }, [open, sessionKey, messages.length, requestSuggestions]);
+    }, [open, sessionKey, messages.length, requestSuggestions, quickAsks]);
 
     // 记录最新内容，供防抖保存、关闭时保存与异步流程读取
     useEffect(() => {
@@ -525,6 +584,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
     const asrErrorText = micErrorText(asrError);
     const recorderErrorText = micErrorText(recorder.error);
     const diagnostics = [recorder.diagnostics, asrDiag].filter(Boolean).join(' | ');
+    const lastUserText = [...messages].reverse().find((message) => message.role === 'user')?.content;
 
     return (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
@@ -612,14 +672,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
                             {message.questions && message.questions.length > 0 && (
                                 <div className="mt-1.5 flex max-w-[95%] flex-wrap gap-1.5">
                                     {message.questions.map((question) => (
-                                        <button
-                                            key={question}
-                                            type="button"
-                                            className="rounded-full border border-primary/30 bg-primary/5 px-2.5 py-1 text-left text-xs text-foreground hover:bg-primary/10"
-                                            onClick={() => void ask(question)}
-                                        >
-                                            {question}
-                                        </button>
+                                        <QuestionChip key={question} onClick={() => void ask(question)}>{question}</QuestionChip>
                                     ))}
                                 </div>
                             )}
@@ -629,19 +682,21 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, open,
                 </div>
 
                 <div className="border-t p-3">
-                    {displayStarters.length > 0 && messages.length === 0 && (
+                    {quickAsks && quickAsks.length > 0 && (
+                        <div className="mb-2 flex flex-wrap gap-1.5">
+                            {quickAsks.map((item) => (
+                                <QuestionChip key={item.label} onClick={() => void ask(item.message)} active={lastUserText === item.message}>
+                                    {item.label}
+                                </QuestionChip>
+                            ))}
+                        </div>
+                    )}
+                    {!quickAsks?.length && displayStarters.length > 0 && messages.length === 0 && (
                         <div className="mb-2">
                             <p className="mb-1 text-xs text-muted-foreground">{t.tutor.suggestHint}</p>
                             <div className="flex flex-wrap gap-1.5">
                                 {displayStarters.map((question) => (
-                                    <button
-                                        key={question}
-                                        type="button"
-                                        className="rounded-full border border-primary/30 bg-primary/5 px-2.5 py-1 text-left text-xs text-foreground hover:bg-primary/10"
-                                        onClick={() => void ask(question)}
-                                    >
-                                        {question}
-                                    </button>
+                                    <QuestionChip key={question} onClick={() => void ask(question)}>{question}</QuestionChip>
                                 ))}
                             </div>
                         </div>

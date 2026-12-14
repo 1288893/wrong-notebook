@@ -15,6 +15,9 @@ const bodySchema = z.object({
     kind: z.enum(['starters', 'followups']),
     /** 当前标签正文（解析或三种解法），让问题贴合内容 */
     contextText: z.string().max(40000).optional(),
+    /** 智能练习等场景覆盖题目与答案（默认用错题原文） */
+    questionText: z.string().max(40000).optional(),
+    answerText: z.string().max(40000).optional(),
     /** followups 时：老师刚才那段回答 */
     lastAnswer: z.string().max(40000).optional(),
     language: z.enum(['zh', 'en']).optional(),
@@ -45,7 +48,8 @@ async function handlePost(req: Request, { user }: AuthenticatedContext) {
     if (!item || item.userId !== user.id) {
         return notFound("Question not found");
     }
-    if (!item.questionText?.trim()) {
+    const questionText = body.questionText?.trim() || item.questionText;
+    if (!questionText?.trim()) {
         return badRequest("NO_QUESTION_TEXT");
     }
 
@@ -58,8 +62,8 @@ async function handlePost(req: Request, { user }: AuthenticatedContext) {
             scope: body.scope,
             kind: body.kind,
             language: body.language === 'en' ? 'en' : 'zh',
-            questionText: item.questionText,
-            answerText: item.answerText,
+            questionText,
+            answerText: body.answerText ?? item.answerText,
             analysis: body.contextText ?? item.analysis,
             lastAnswer: body.lastAnswer ?? null,
             subject: item.subject?.name ?? null,

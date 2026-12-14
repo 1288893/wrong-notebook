@@ -23,6 +23,8 @@ export function generateSuggestQuestionsPrompt(language: 'zh' | 'en'): string {
 - 每条不超过 40 个字，避免空泛（不要「这题怎么做」这种）。
 - 结合本题的具体内容（数字、条件、方法名称），不要通用模板。
 - 三个问题之间不要重复。
+- **数学表达必须规范**：所有数学式子放进 LaTeX 并用 $ 包裹，例如 $S_n$、$a_{n+1}=3a_n+2^n$、$\\frac{a_n}{2^n}$；
+  下标写成 a_{n+1}、S_{n-1}，不要出现裸露的 S_n、a_n（未用 $ 包裹），也不要使用 Unicode 上下标（如 Sₙ）或图片。
 
 【输出】只输出 JSON，不要 Markdown：
 {"questions":["问题1","问题2","问题3"]}
