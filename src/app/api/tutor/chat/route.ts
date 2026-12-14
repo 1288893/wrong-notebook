@@ -43,6 +43,7 @@ const bodySchema = z.object({
     progress: z.object({
         completedSteps: z.array(z.string().max(500)).max(20),
         currentObstacle: z.string().max(500),
+        failedAttempts: z.array(z.string().max(500)).max(10).optional(),
     }).optional(),
 });
 

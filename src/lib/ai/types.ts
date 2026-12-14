@@ -42,6 +42,7 @@ export interface SolutionsResult {
 export type TutorScope = 'question' | 'answer' | 'analysis' | 'solutions';
 
 import type { TutorAnalysis, TeachingDifficulty } from './tutor-analysis';
+import type { TutorVerifyInput, TutorVerifyResult } from './tutor-verify';
 
 export interface TutorReplyInput {
     /** 本轮讲解范围，决定提示词侧重 */
@@ -65,7 +66,7 @@ export interface TutorReplyInput {
     /** V3：教学深度 */
     teachingDifficulty?: TeachingDifficulty;
     /** V3：跨模式共享的教学进度 */
-    progress?: { completedSteps: string[]; currentObstacle: string } | null;
+    progress?: { completedSteps: string[]; currentObstacle: string; failedAttempts?: string[] } | null;
 }
 
 /** V3：TSE 分析输入 */
@@ -247,6 +248,8 @@ export interface AIService {
     gradeHandwriting(input: HandwritingGradeInput): Promise<HandwritingResult>;
     /** V3：讲题前的结构化教学分析（TSE），失败返回 null 由上层降级 */
     analyzeTutorProblem(input: TutorAnalysisInput): Promise<TutorAnalysis | null>;
+    /** V3：独立校验一段讲解的数学正确性，失败返回 null */
+    verifyTutorSolution(input: TutorVerifyInput): Promise<TutorVerifyResult | null>;
     analyzeForGeogebra(questionText: string, answerText: string, analysis: string, previousErrors?: string): Promise<GeogebraAnalysisResult>;
     /** 只修复各字段中的 LaTeX 语法，返回 AI 修复后的字段内容 */
     fixLatex(input: LatexFixInput): Promise<LatexFixResult>;

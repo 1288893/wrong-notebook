@@ -13,6 +13,7 @@ import { audioBlobToWav, primeAudioContext } from "@/lib/audio/wav-encode";
 import { loadTutorSession, saveTutorSession } from "@/lib/tutor/session-store";
 import type { TutorMessage, TutorMode } from "@/lib/tutor/session-store";
 import type { TutorAnalysis, TeachingDifficulty } from "@/lib/ai/tutor-analysis";
+import type { TutorVerifyResult } from "@/lib/ai/tutor-verify";
 
 /** 提示等级低时：学生说不会/不知道就升一级；连续两次无法推进也升一级 */
 const HINT_INCREASE_PATTERN = /不会|不知道|没思路|不懂|还是不明白|想不出|做不出|没想法|不会做/;
@@ -147,6 +148,21 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
     const [hintLevel, setHintLevel] = useState(1);
     /** V3：教学深度 */
     const [teachingDifficulty, setTeachingDifficulty] = useState<TeachingDifficulty>('medium');
+    /** V3：独立质量校验结果 */
+    const [verification, setVerification] = useState<TutorVerifyResult | null>(null);
+    const [verifying, setVerifying] = useState(false);
+    const [verifyFailed, setVerifyFailed] = useState(false);
+    /** V3：跨模式进度（已确认步骤 / 当前卡点 / 已失败的尝试） */
+    const [progressState, setProgressState] = useState<{ completedSteps: string[]; currentObstacle: string; failedAttempts: string[] }>({
+        completedSteps: [],
+        currentObstacle: '',
+        failedAttempts: [],
+    });
+    const progressRef = useRef<{ completedSteps: string[]; currentObstacle: string; failedAttempts: string[] }>({
+        completedSteps: [],
+        currentObstacle: '',
+        failedAttempts: [],
+    });
     /** 跨讲法共享的进度 key（不含 mode） */
     const progressKey = `${errorItemId}:${scope}${sessionId ? `:${sessionId}` : ''}`;
     /** 三种解法标签固定置顶的两个问题 */
@@ -300,6 +316,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
                     ...(analysis ? { analysis } : {}),
                     ...(latestRef.current.mode === 'hint' ? { hintLevel } : {}),
                     teachingDifficulty,
+                    ...(progressState.currentObstacle || progressState.failedAttempts.length > 0 ? { progress: progressState } : {}),
                     message: text,
                     language,
                     history: history.map(({ role, content }) => ({ role, content })),
@@ -360,7 +377,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
             streamingRef.current = false;
             setStreaming(false);
         }
-    }, [errorItemId, scope, contextText, questionText, answerText, language, requestSuggestions, t.tutor.failed, t.tutor.quota, analysis, hintLevel, teachingDifficulty]);
+    }, [errorItemId, scope, contextText, questionText, answerText, language, requestSuggestions, t.tutor.failed, t.tutor.quota, analysis, hintLevel, teachingDifficulty, progressState]);
 
     /** 把一句话作为学生提问发送（开场问题与追问点击都走这里） */
     const ask = useCallback(async (text: string) => {
@@ -369,10 +386,20 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
         if (latestRef.current.mode === 'hint' && HINT_INCREASE_PATTERN.test(text)) {
             setHintLevel((level) => Math.min(5, level + 1));
         }
+        // V3：记录当前卡点与已失败尝试，供下一轮讲解避开重复路线
+        const nextProgress = { ...progressRef.current };
+        if (HINT_INCREASE_PATTERN.test(text)) nextProgress.currentObstacle = text.slice(0, 120);
+        if (/换一种|走不通|行不通|行不通|刚才.*不对|这个思路不对|换条路/.test(text)) {
+            const failed = analysis?.selectedStrategy.name ?? '上一条思路';
+            if (!nextProgress.failedAttempts.includes(failed)) nextProgress.failedAttempts = [...nextProgress.failedAttempts, failed].slice(-5);
+        }
+        progressRef.current = nextProgress;
+        setProgressState(nextProgress);
+        setVerification(null);
         const history: ChatMessage[] = [...latestRef.current.messages, { id: nextMessageId(), role: 'user', content: text }];
         setMessages(history);
         await streamTutor(text, history);
-    }, [streamTutor, transcribing]);
+    }, [streamTutor, transcribing, analysis]);
 
     // 打开时自动发送默认快捷问题（如「重点推荐思路引导」），同一会话只发一次
     const autoAskedRef = useRef<string | null>(null);
@@ -385,11 +412,14 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
         if (messages.length === 0) void ask(autoAsk);
     }, [open, autoAsk, sessionKey, messages.length, ask, mode, initialMode, loadedSessionKey]);
 
-    // 每次打开都回到入口要求的讲法（智能练习固定从思路引导进入）
+    // 仅在面板从关闭变为打开时回到入口要求的讲法；打开期间学生可自由切换完整讲解/思路引导
+    const wasOpenRef = useRef(false);
     useEffect(() => {
-        if (!open) return;
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- 打开面板时按入口重置讲法
-        if (mode !== initialMode) setMode(initialMode);
+        const justOpened = open && !wasOpenRef.current;
+        wasOpenRef.current = open;
+        if (justOpened && mode !== initialMode) {
+            setMode(initialMode);
+        }
     }, [open, initialMode, mode]);
 
     /** 语音消息：先显示语音气泡，再后台识别，识别完自动发给老师 */
@@ -589,6 +619,64 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
             cancelled = true;
         };
     }, [open, analysis, errorItemId, scope, questionText, answerText, contextText, language, progressKey]);
+
+    useEffect(() => {
+        if (!open) return;
+        try {
+            const raw = sessionStorage.getItem(`tutor-progress-state:${progressKey}`);
+            const parsed = raw ? JSON.parse(raw) as { completedSteps?: unknown; currentObstacle?: unknown; failedAttempts?: unknown } : null;
+            const next = {
+                completedSteps: Array.isArray(parsed?.completedSteps) ? parsed!.completedSteps.filter((v): v is string => typeof v === 'string').slice(0, 10) : [],
+                currentObstacle: typeof parsed?.currentObstacle === 'string' ? parsed.currentObstacle : '',
+                failedAttempts: Array.isArray(parsed?.failedAttempts) ? parsed!.failedAttempts.filter((v): v is string => typeof v === 'string').slice(0, 5) : [],
+            };
+            progressRef.current = next;
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- 打开面板时恢复跨模式进度
+            setProgressState(next);
+        } catch {
+            // 读取失败时从空进度开始
+        }
+    }, [open, progressKey]);
+
+    useEffect(() => {
+        if (!open) return;
+        try {
+            sessionStorage.setItem(`tutor-progress-state:${progressKey}`, JSON.stringify(progressState));
+        } catch {
+            // 隐私模式写不进去时仅本次保留
+        }
+    }, [progressState, progressKey, open]);
+
+    /** V3：独立校验上一条老师回答的数学正确性 */
+    const verifyLastAnswer = useCallback(async () => {
+        if (verifying) return;
+        const last = [...latestRef.current.messages].reverse().find((message) => message.role === 'assistant' && message.content.trim());
+        if (!last) return;
+        setVerifying(true);
+        setVerification(null);
+        setVerifyFailed(false);
+        try {
+            const response = await fetch('/api/tutor/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    errorItemId,
+                    ...(questionText ? { questionText } : {}),
+                    ...(answerText ? { answerText } : {}),
+                    ...(contextText ? { contextText } : {}),
+                    explanation: last.content,
+                    language,
+                }),
+            });
+            const data = await response.json().catch(() => null) as { result?: TutorVerifyResult | null } | null;
+            if (data?.result) setVerification(data.result);
+            else setVerifyFailed(true);
+        } catch {
+            setVerifyFailed(true);
+        } finally {
+            setVerifying(false);
+        }
+    }, [verifying, errorItemId, questionText, answerText, contextText, language]);
 
     // 打开且还没有对话时，生成 3 个针对本标签的开场问题（同标签缓存，不重复请求）；有预设快捷问题时不再请求
     useEffect(() => {
@@ -803,7 +891,44 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
                 </div>
 
                 <div className="border-t p-3">
+                    {verifyFailed && (
+                        <p className="mb-2 text-xs text-muted-foreground">暂时无法校验，请稍后再试。</p>
+                    )}
+                    {verification && (
+                        <div className={`mb-2 rounded-md border px-3 py-2 text-xs ${
+                            verification.verdict === 'pass'
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
+                                : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200'
+                        }`}>
+                            <div className="mb-1 flex items-center justify-between gap-2">
+                                <span className="font-semibold">{verification.verdict === 'pass' ? '校验通过：未发现数学错误' : '校验发现问题'}</span>
+                                <button type="button" className="text-xs underline" onClick={() => setVerification(null)}>关闭</button>
+                            </div>
+                            {verification.summary && <p className="mb-1">{verification.summary}</p>}
+                            {verification.issues.length > 0 && (
+                                <ul className="list-disc space-y-0.5 pl-4">
+                                    {verification.issues.map((issue) => <li key={issue}>{issue}</li>)}
+                                </ul>
+                            )}
+                            {verification.suggestions.length > 0 && (
+                                <p className="mt-1">建议：{verification.suggestions.join('；')}</p>
+                            )}
+                        </div>
+                    )}
+                    {analysis && analysis.validation.risks.length > 0 && (
+                        <p className="mb-2 text-xs text-muted-foreground">
+                            题目提醒：{analysis.validation.risks.join('；')}
+                        </p>
+                    )}
                     <div className="mb-2 flex flex-wrap gap-1.5">
+                        <button
+                            type="button"
+                            className="rounded-full border border-emerald-500/50 px-2 py-0.5 text-xs text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+                            onClick={() => void verifyLastAnswer()}
+                            disabled={verifying || streaming}
+                        >
+                            {verifying ? '校验中…' : '校验上一条解答'}
+                        </button>
                         {V3_ACTIONS.map((action) => (
                             <button
                                 key={action.label}

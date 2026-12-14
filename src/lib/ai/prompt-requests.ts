@@ -11,8 +11,10 @@ import {
 } from './prompts';
 import type { FigureCanvas, PromptOptions, PromptRequest, LatexFixField } from './prompts';
 import type { AnswerGradingInput, GradeLevel, MasteryEvaluationInput, TagSuggestionInput, TutorReplyInput, ExplainStepInput, TutorSuggestInput, BoardSummaryInput, HandwritingGradeInput, TutorAnalysisInput } from './types';
+import type { TutorVerifyInput } from './tutor-verify';
 import type { LatexFixInput } from './latex-fix';
 import { generateTutorAnalysisPrompt } from './prompts/v3/tse';
+import { generateTutorVerifyPrompt } from './prompts/v3/verify';
 import type { QuestionSplitInput } from './question-split';
 import { splitImagePages } from './question-split';
 import type { TextFixInput } from './text-fix';
@@ -239,6 +241,7 @@ export function generateTutorRequest(input: TutorReplyInput): PromptRequest {
             progress: input.progress ? {
                 completedSteps: input.progress.completedSteps,
                 currentObstacle: input.progress.currentObstacle,
+                failedAttempts: input.progress.failedAttempts,
                 hintLevel: input.hintLevel ?? 1,
             } : null,
         })}\n\n${TUTOR_SCOPE_RULES[input.scope]}`,
@@ -258,6 +261,21 @@ export function generateTutorRequest(input: TutorReplyInput): PromptRequest {
             ...(input.teachingDifficulty ? { teachingDifficulty: input.teachingDifficulty } : {}),
         },
         '请按系统规则回答学生这一轮的话，只输出回答正文。',
+    );
+}
+
+/** V3：独立质量校验请求（只输出 JSON） */
+export function generateTutorVerifyRequest(input: TutorVerifyInput): PromptRequest {
+    return createPromptRequest(
+        generateTutorVerifyPrompt(input.language),
+        {
+            questionText: input.questionText,
+            ...(input.answerText ? { referenceAnswer: input.answerText } : {}),
+            ...(input.analysis ? { referenceAnalysis: input.analysis } : {}),
+            explanation: input.explanation,
+            gradeSemester: safeGrade(input.gradeSemester),
+        },
+        '请按系统规则只输出 JSON。',
     );
 }
 

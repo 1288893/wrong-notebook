@@ -22,7 +22,7 @@ export interface TutorPromptOptions {
   analysis?: TutorAnalysis | null;
   hintLevel?: number;
   difficulty?: TeachingDifficulty;
-  progress?: { completedSteps: string[]; currentObstacle: string; hintLevel: number } | null;
+  progress?: { completedSteps: string[]; currentObstacle: string; hintLevel: number; failedAttempts?: string[] } | null;
 }
 
 /**

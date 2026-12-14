@@ -1,10 +1,12 @@
 import "server-only";
 
 import type { AIService, GradeLevel, ParsedQuestion, DifficultyLevel, ReanswerQuestionResult, GeogebraAnalysisResult, MasteryEvaluationInput, MasteryEvaluationResult, AnswerGradingInput, AnswerGradingResult, TagSuggestionInput, TagSuggestionResult, CandidateTags, FigureResult, ReanswerContext, SolutionsResult, TutorReplyInput, ExplainStepInput, TutorSuggestInput, BoardSummaryInput, HandwritingGradeInput, HandwritingResult, TutorAnalysisInput } from "./types";
+import type { TutorVerifyInput, TutorVerifyResult } from './tutor-verify';
+import { normalizeTutorVerify } from './tutor-verify';
 import type { LatexFixInput, LatexFixResult } from './latex-fix';
 import type { QuestionSplitInput, QuestionSplitResult } from './question-split';
 import type { TextFixInput, TextFixResult } from './text-fix';
-import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest, generateTutorRequest, generateExplainStepRequest, generateSuggestQuestionsRequest, generateBoardSummaryRequest, generateHandwritingGradeRequest, generateHandwritingTranscribeRequest, generateTutorAnalysisRequest } from './prompt-requests';
+import { generateGradeRecognitionRequest, generateAnalyzeRequest, generateSimilarQuestionRequest, generateReanswerRequest, generateGeogebraRequest, generateMasteryRequest, generateGradingRequest, generateTagSuggestRequest, generateFigureRequest, generateFigureFixRequest, generateFigureReviewRequest, generateSvgAnimationRequest, generateSvgNarrationRequest, generateLatexFixRequest, generateQuestionSplitRequest, generateTextFixRequest, generateSolutionsRequest, generateTutorRequest, generateExplainStepRequest, generateSuggestQuestionsRequest, generateBoardSummaryRequest, generateHandwritingGradeRequest, generateHandwritingTranscribeRequest, generateTutorAnalysisRequest, generateTutorVerifyRequest } from './prompt-requests';
 import { normalizeHandwritingGrade, normalizeTranscriptOnly } from './handwriting';
 import { normalizeTutorAnalysis } from './tutor-analysis';
 import type { TutorAnalysis } from './tutor-analysis';
@@ -383,6 +385,24 @@ export abstract class BaseAIProvider implements AIService {
             }
         }
         logger.warn({ error: lastError }, 'Tutor analysis unavailable, falling back to base prompt');
+        return null;
+    }
+
+    /**
+     * V3：独立校验一段讲解的数学正确性。失败返回 null（前端提示“无法校验”）。
+     */
+    async verifyTutorSolution(input: TutorVerifyInput): Promise<TutorVerifyResult | null> {
+        const prompt = generateTutorVerifyRequest(input);
+        for (let attempt = 1; attempt <= 2; attempt += 1) {
+            try {
+                const text = await this.run({ task: 'analyze', system: prompt.system, user: prompt.user });
+                const result = normalizeTutorVerify(extractJsonObject(text));
+                if (result) return result;
+            } catch {
+                // 继续重试
+            }
+        }
+        logger.warn('Tutor verification unavailable');
         return null;
     }
 

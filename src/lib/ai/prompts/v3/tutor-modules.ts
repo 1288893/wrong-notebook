@@ -96,12 +96,16 @@ export function generateProgressInstruction(progress: {
     hintLevel: number;
     completedSteps: string[];
     currentObstacle: string;
+    failedAttempts?: string[];
 }): string {
   const completed = progress.completedSteps.length > 0 ? progress.completedSteps.join('；') : '暂无';
   const obstacle = progress.currentObstacle || '未知';
+  const failed = progress.failedAttempts && progress.failedAttempts.length > 0
+    ? `\n- 已经确认走不通的方法/尝试（不要原样重复）：${progress.failedAttempts.join('；')}`
+    : '';
   return `【当前教学进度（跨模式保留）】
 - 已完成/已确认：${completed}
 - 当前卡点：${obstacle}
-- 提示等级：L${progress.hintLevel}
+- 提示等级：L${progress.hintLevel}${failed}
 不要重复已经确认过的内容；从当前卡点继续。`;
 }

@@ -144,6 +144,54 @@ describe('V3: TSE 分析提示词与策略库', () => {
     });
 });
 
+describe('V3: 独立质量校验', () => {
+    it('verdict=pass 但带问题清单时按 issues 处理', async () => {
+        const { normalizeTutorVerify } = await import('@/lib/ai/tutor-verify');
+        const result = normalizeTutorVerify({
+            verdict: 'pass',
+            issues: ['第 3 步漏了定义域'],
+            suggestions: ['补上 x>0'],
+            summary: '有遗漏',
+        });
+        expect(result?.verdict).toBe('issues');
+        expect(result?.issues).toEqual(['第 3 步漏了定义域']);
+    });
+
+    it('结构非法返回 null，合法结果原样保留', async () => {
+        const { normalizeTutorVerify } = await import('@/lib/ai/tutor-verify');
+        expect(normalizeTutorVerify({ verdict: 'unknown' })).toBeNull();
+        const ok = normalizeTutorVerify({ verdict: 'pass', issues: [], suggestions: [], summary: '正确' });
+        expect(ok).toEqual({ verdict: 'pass', issues: [], suggestions: [], summary: '正确' });
+    });
+
+    it('校验提示词要求逐项检查与 JSON 输出', async () => {
+        const { generateTutorVerifyRequest } = await import('@/lib/ai/prompt-requests');
+        const request = generateTutorVerifyRequest({
+            language: 'zh',
+            questionText: '已知函数 f(x)…',
+            answerText: 'a≥2',
+            explanation: '由 f\'(x)≥0 得 a≥2',
+            gradeSemester: '高三',
+        });
+        expect(request.system).toContain('定义域');
+        expect(request.system).toContain('分类讨论');
+        expect(request.system).toContain('"verdict"');
+        expect(request.system).toContain('不要输出你的内部逐字推理过程');
+        expect(JSON.parse(request.user).data.explanation).toContain('f\'(x)≥0');
+    });
+
+    it('课堂进度中的失败尝试注入提示词，避免重复失败路线', () => {
+        const request = generateTutorRequest({
+            scope: 'question', mode: 'hint', language: 'zh', questionText: 'q', message: '换一种解法',
+            hintLevel: 2,
+            progress: { completedSteps: ['已求出 a 的范围'], currentObstacle: '卡在分类讨论', failedAttempts: ['分离参数法'] },
+        });
+        expect(request.system).toContain('分离参数法');
+        expect(request.system).toContain('不要原样重复');
+        expect(request.system).toContain('卡在分类讨论');
+    });
+});
+
 describe('V3: 举一反三三个层次', () => {
     it('条件变式要求改变关键条件，不能只换数字', () => {
         const request = generateSimilarQuestionRequest('zh', '原题', ['导数'], 'medium', {}, '高三', 'condition');
