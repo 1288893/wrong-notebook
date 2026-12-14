@@ -783,6 +783,7 @@ export const zh = {
             handwritingSteps: "分步得分",
             handwritingSummary: "总评",
             handwritingTranscript: "识别文字（可修改后重新判分）",
+            handwritingPreview: "公式预览",
             handwritingRegrade: "重新判分",
             handwritingFallback: "暂时只能识别文字，请对照参考答案手动判定结果",
             handwritingFailed: "手写判分失败，请重试",

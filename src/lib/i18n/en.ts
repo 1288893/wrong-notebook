@@ -783,6 +783,7 @@ export const en = {
             handwritingSteps: "Step scores",
             handwritingSummary: "Summary",
             handwritingTranscript: "Recognized text (edit and re-grade)",
+            handwritingPreview: "Formula preview",
             handwritingRegrade: "Re-grade",
             handwritingFallback: "Only the text was recognized; please pick the result manually.",
             handwritingFailed: "Handwriting grading failed. Please try again.",

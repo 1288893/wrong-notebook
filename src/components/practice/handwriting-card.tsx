@@ -44,13 +44,22 @@ export function HandwritingCard({ result, busy, onRegrade }: HandwritingCardProp
 
             {result.steps.length > 0 && (
                 <div className="space-y-1.5">
-                    <p className="text-sm font-medium">{t.practice.handwritingSteps}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-medium">{t.practice.handwritingSteps}</p>
+                        {result.score !== null && result.maxScore !== null && (
+                            <span className="text-sm font-semibold">
+                                {t.practice.handwritingScore}: {result.score}/{result.maxScore}
+                            </span>
+                        )}
+                    </div>
                     <ul className="space-y-1">
                         {result.steps.map((step) => (
                             <li key={step.index} className="flex items-start justify-between gap-2 rounded border bg-background px-2 py-1.5 text-sm">
-                                <div className="min-w-0">
-                                    <p>{step.content}</p>
-                                    {step.comment && <p className="text-xs text-muted-foreground">{step.comment}</p>}
+                                <div className="min-w-0 space-y-0.5">
+                                    <MarkdownRenderer content={step.content} />
+                                    {step.comment && (
+                                        <MarkdownRenderer content={step.comment} className="text-xs text-muted-foreground" />
+                                    )}
                                 </div>
                                 <span className="shrink-0 font-mono text-xs">{step.score}/{step.maxScore}</span>
                             </li>
@@ -74,6 +83,10 @@ export function HandwritingCard({ result, busy, onRegrade }: HandwritingCardProp
                     rows={5}
                     className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
                 />
+                <div className="rounded-md border bg-background px-3 py-2">
+                    <p className="mb-1 text-xs text-muted-foreground">{t.practice.handwritingPreview}</p>
+                    <MarkdownRenderer content={transcript} />
+                </div>
                 <div className="flex justify-end">
                     <Button type="button" size="sm" variant="outline" onClick={() => onRegrade(transcript)} disabled={busy || !transcript.trim()}>
                         {busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
