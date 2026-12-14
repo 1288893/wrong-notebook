@@ -111,6 +111,15 @@ export function Whiteboard({ open = false, inline = false, busy, disabled, submi
         }
     }, [storageKey, redraw]);
 
+    /** 防误触：已使用手写笔后，忽略手掌/手指对工具栏与提交按钮的点击（防误触开关仍允许触摸） */
+    const blockPalmTouch = (event: ReactPointerEvent<HTMLDivElement>) => {
+        if (!palmRejection || !penSeenRef.current || event.pointerType !== 'touch') return;
+        const target = event.target as HTMLElement | null;
+        if (target?.closest('[data-allow-touch]')) return;
+        event.preventDefault();
+        event.stopPropagation();
+    };
+
     const persist = useCallback(() => {
         if (!storageKey) return;
         try {
@@ -205,7 +214,10 @@ export function Whiteboard({ open = false, inline = false, busy, disabled, submi
 
     const content = (
         <>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+            <div
+                className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2"
+                onPointerDownCapture={blockPalmTouch}
+            >
                 <p className="font-semibold">{t.practice.handwriting}</p>
                 <div className="flex flex-wrap items-center gap-1">
                     <Button type="button" size="sm" variant={mode === "pen" ? "default" : "outline"} onClick={() => setMode("pen")} disabled={disabled || busy}>
@@ -229,6 +241,7 @@ export function Whiteboard({ open = false, inline = false, busy, disabled, submi
                         size="sm"
                         variant={palmRejection ? "secondary" : "outline"}
                         onClick={() => setPalmRejection((value) => !value)}
+                        data-allow-touch
                         title="开启后：用笔写过之后忽略手指/手掌触碰，避免误触"
                     >
                         {palmRejection ? t.practice.handwritingPalmOn : t.practice.handwritingPalmOff}
@@ -258,7 +271,7 @@ export function Whiteboard({ open = false, inline = false, busy, disabled, submi
                 onContextMenu={(event) => event.preventDefault()}
             />
 
-            <div className="flex items-center justify-end gap-2 border-t px-3 py-2">
+            <div className="flex items-center justify-end gap-2 border-t px-3 py-2" onPointerDownCapture={blockPalmTouch}>
                 {!inline && (
                     <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
                         {t.common?.cancel || "取消"}
