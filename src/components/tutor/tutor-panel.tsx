@@ -902,7 +902,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
                                         </p>
                                     </div>
                                 ) : (
-                                    message.content
+                                    <MarkdownRenderer content={message.content} />
                                 )}
                             </div>
                             {message.questions && message.questions.length > 0 && (

@@ -62,6 +62,17 @@ export const STRATEGY_LIBRARY: StrategyDefinition[] = [
 
 const KNOWLEDGE_MODULES = '集合与逻辑、函数、导数、三角函数、解三角形、数列、平面向量、立体几何、解析几何、概率与统计、不等式、复数、综合应用与探究';
 
+const STRATEGY_CATEGORIES = ['基础分析', '关系转化', '函数方程', '几何图形', '逻辑推理', '构造创新'] as const;
+
+/** 把策略库压缩成提示词可用的清单：名称 + 适用条件 */
+function strategyLibrarySummary(): string {
+  return STRATEGY_CATEGORIES.map((category) =>
+    `${category}：${STRATEGY_LIBRARY.filter((item) => item.category === category)
+      .map((item) => `${item.name}（${item.appliesWhen}）`)
+      .join('；')}`
+  ).join('\n');
+}
+
 /** TSE 分析提示词：只输出结构化 JSON，不展示内部思维链 */
 export function generateTutorAnalysisPrompt(language: 'zh' | 'en'): string {
   const lang = language === 'en'
@@ -72,6 +83,9 @@ export function generateTutorAnalysisPrompt(language: 'zh' | 'en'): string {
 【任务】对 data.questionText 做分析，只输出一个 JSON 对象。不要输出 JSON 之外的文字，不要展示你的内部推理过程，只给出可解释的判断结论。
 
 【知识模块】只能从以下选择：${KNOWLEDGE_MODULES}。
+
+【策略库参考（按题目实际情况选择，不要生搬硬套；策略可组合）】
+${strategyLibrarySummary()}
 
 【分析要求】
 1. problem：主要考点（1~4 个，不能只看关键词）、题型、最终目标、关键条件（不超过 8 条）、前置知识。
