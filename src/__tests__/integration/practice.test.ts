@@ -233,7 +233,7 @@ describe('/api/practice', () => {
             expect(data.subject).toBe('数学');
             expect(mocks.consumeAiQuota).toHaveBeenCalledWith(mocks.mockUser, 'practice');
             expect(mocks.mockAIService.generateSimilarQuestion).toHaveBeenCalledWith(
-                '3 的后面一个数是几？', ['数的认识'], 'zh', 'medium', '一年级上', null,
+                '3 的后面一个数是几？', ['数的认识'], 'zh', 'medium', '一年级上', null, 'basic',
             );
             const saved = JSON.parse(mocks.mockPrismaErrorItem.update.mock.calls[0][0].data.lastPractice);
             expect(saved.source).toBe('bankVariant');
@@ -474,7 +474,8 @@ describe('/api/practice', () => {
                 'zh',
                 'medium', // 默认难度
                 undefined,
-                undefined // 原题无配图
+                undefined, // 原题无配图
+                'basic'
             );
         });
 
@@ -551,7 +552,8 @@ describe('/api/practice', () => {
                 'zh',
                 'medium',
                 undefined,
-                undefined // 原题无配图
+                undefined, // 原题无配图
+                'basic'
             );
         });
 
@@ -602,7 +604,8 @@ describe('/api/practice', () => {
                 'zh',
                 'medium',
                 undefined,
-                undefined // 原题无配图
+                undefined, // 原题无配图
+                'basic'
             );
         });
 

@@ -98,7 +98,7 @@ describe('usePracticeSession', () => {
         await act(async () => session.generateQuestion());
 
         expect(mocks.post).toHaveBeenCalledWith('/api/practice/generate',
-            { errorItemId: 'item-1', language: expect.any(String), difficulty: 'easy', source: 'ai' },
+            { errorItemId: 'item-1', language: expect.any(String), difficulty: 'easy', source: 'ai', tier: 'basic' },
             { timeout: 60000, recoverable: true });
         expect(session.question?.questionText).toBe('3 + 4 = ?');
         expect(session.generatedDifficulty).toBe('easy');
@@ -114,7 +114,7 @@ describe('usePracticeSession', () => {
         await act(async () => session.generateQuestion());
 
         expect(mocks.post).toHaveBeenCalledWith('/api/practice/generate',
-            { errorItemId: 'item-1', language: expect.any(String), difficulty: 'medium', source: 'bank' },
+            { errorItemId: 'item-1', language: expect.any(String), difficulty: 'medium', source: 'bank', tier: 'basic' },
             { timeout: 60000, recoverable: true });
         expect(session.source).toBe('bank');
     });
@@ -127,7 +127,7 @@ describe('usePracticeSession', () => {
         await act(async () => session.generateQuestion());
 
         expect(mocks.post).toHaveBeenCalledWith('/api/practice/generate',
-            { errorItemId: 'item-1', language: expect.any(String), difficulty: 'medium', source: 'bankVariant' },
+            { errorItemId: 'item-1', language: expect.any(String), difficulty: 'medium', source: 'bankVariant', tier: 'basic' },
             { timeout: 60000, recoverable: true });
         expect(session.source).toBe('bankVariant');
     });
