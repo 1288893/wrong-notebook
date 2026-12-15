@@ -931,14 +931,23 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
                                 <span className="font-semibold">{verification.verdict === 'pass' ? '校验通过：未发现数学错误' : '校验发现问题'}</span>
                                 <button type="button" className="text-xs underline" onClick={() => setVerification(null)}>关闭</button>
                             </div>
-                            {verification.summary && <p className="mb-1">{verification.summary}</p>}
+                            {verification.summary && (
+                                <MarkdownRenderer content={verification.summary} className="mb-1 text-xs [&_p]:my-0" />
+                            )}
                             {verification.issues.length > 0 && (
                                 <ul className="list-disc space-y-0.5 pl-4">
-                                    {verification.issues.map((issue) => <li key={issue}>{issue}</li>)}
+                                    {verification.issues.map((issue) => (
+                                        <li key={issue}>
+                                            <MarkdownRenderer content={issue} className="text-xs [&_p]:my-0" />
+                                        </li>
+                                    ))}
                                 </ul>
                             )}
                             {verification.suggestions.length > 0 && (
-                                <p className="mt-1">建议：{verification.suggestions.join('；')}</p>
+                                <div className="mt-1">
+                                    <span>建议：</span>
+                                    <MarkdownRenderer content={verification.suggestions.join('；')} className="inline-block text-xs [&_p]:my-0" />
+                                </div>
                             )}
                         </div>
                     )}
