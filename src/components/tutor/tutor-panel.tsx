@@ -197,6 +197,8 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
     /** 切换讲法前先把当前对话落盘，保证两种讲法的历史都不丢 */
     const switchMode = useCallback(async (next: TutorMode) => {
         if (next === mode) return;
+        setVerification(null);
+        setVerifyFailed(false);
         if (loadedKeyRef.current === sessionKey) {
             await saveTutorSession(
                 sessionKey,
@@ -653,7 +655,7 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
 
     /** V3：独立校验上一条老师回答的数学正确性 */
     const verifyLastAnswer = useCallback(async () => {
-        if (verifying) return;
+        if (verifying || latestRef.current.mode !== 'full') return;
         const last = [...latestRef.current.messages].reverse().find((message) => message.role === 'assistant' && message.content.trim());
         if (!last) return;
         setVerifying(true);
@@ -964,14 +966,16 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
                         </div>
                     )}
                     <div className="mb-2 flex flex-wrap gap-1.5">
-                        <button
-                            type="button"
-                            className="rounded-full border border-emerald-500/50 px-2 py-0.5 text-xs text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
-                            onClick={() => void verifyLastAnswer()}
-                            disabled={verifying || streaming}
-                        >
-                            {verifying ? '校验中…' : '校验上一条解答'}
-                        </button>
+                        {mode === 'full' && (
+                            <button
+                                type="button"
+                                className="rounded-full border border-emerald-500/50 px-2 py-0.5 text-xs text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+                                onClick={() => void verifyLastAnswer()}
+                                disabled={verifying || streaming}
+                            >
+                                {verifying ? '校验中…' : '校验上一条解答'}
+                            </button>
+                        )}
                         {V3_ACTIONS.map((action) => (
                             <button
                                 key={action.label}
