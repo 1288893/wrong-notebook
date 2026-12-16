@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Mic, PenLine, Send, X } from "lucide-react";
+import type { ChangeEvent } from "react";
+import { Camera, Loader2, Mic, PenLine, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { Explainable } from "@/components/explain/explainable";
@@ -15,6 +16,7 @@ import type { TutorMessage, TutorMode } from "@/lib/tutor/session-store";
 import type { TutorAnalysis, TeachingDifficulty } from "@/lib/ai/tutor-analysis";
 import type { TutorVerifyResult } from "@/lib/ai/tutor-verify";
 import { Whiteboard } from "@/components/whiteboard/whiteboard";
+import { prepareAnswerPhoto } from "@/lib/photo-input";
 
 /** 提示等级低时：学生说不会/不知道就升一级；连续两次无法推进也升一级 */
 const HINT_INCREASE_PATTERN = /不会|不知道|没思路|不懂|还是不明白|想不出|做不出|没想法|不会做/;
@@ -156,6 +158,9 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
     /** 手写板：点击发送旁「手写」后在另一半屏幕打开 */
     const [boardOpen, setBoardOpen] = useState(false);
     const [recognizing, setRecognizing] = useState(false);
+    /** 拍照提问：压缩照片或识别照片中的文字时置为 true（识别出文字后交给老师回答） */
+    const [photoBusy, setPhotoBusy] = useState(false);
+    const photoInputRef = useRef<HTMLInputElement>(null);
     /** V3：跨模式进度（已确认步骤 / 当前卡点 / 已失败的尝试） */
     const [progressState, setProgressState] = useState<{ completedSteps: string[]; currentObstacle: string; failedAttempts: string[] }>({
         completedSteps: [],
@@ -684,14 +689,14 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
         }
     }, [verifying, errorItemId, questionText, answerText, contextText, language]);
 
-    /** 手写提问：白板图片 → 识别文字 → 自动发给老师 */
-    const sendHandwriting = useCallback(async (image: Blob) => {
+    /** 手写/拍照提问：白板或照片 → 识别文字 → 自动发给老师（同一识别接口 /api/tutor/recognize） */
+    const sendHandwriting = useCallback(async (image: Blob, source: 'board' | 'photo' = 'board') => {
         if (recognizing || streamingRef.current) return;
         setRecognizing(true);
         setError(null);
         try {
             const form = new FormData();
-            form.append('file', image, 'board.png');
+            form.append('file', image, source === 'photo' ? 'answer.jpg' : 'board.png');
             form.append('language', language);
             const response = await fetch('/api/tutor/recognize', { method: 'POST', body: form });
             const data = await response.json().catch(() => null) as { text?: string; message?: string } | null;
@@ -699,13 +704,33 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
                 throw new Error(data?.message || 'RECOGNIZE_FAILED');
             }
             setBoardOpen(false);
+            // 照片里的文字已经识别出来，接下来交给老师回答；按钮不必继续显示「正在识别照片…」
+            if (source === 'photo') setPhotoBusy(false);
             await ask(data.text);
         } catch {
-            setError('手写内容识别失败，请重试。');
+            setError(source === 'photo' ? t.tutor.photoRecognizeFailed : '手写内容识别失败，请重试。');
         } finally {
             setRecognizing(false);
         }
-    }, [recognizing, language, ask]);
+    }, [recognizing, language, ask, t]);
+
+    /** 拍照提问：拍纸上写的思路或问题 → 压缩成 JPEG → 与白板同一识别接口 → 识别文字后自动发送 */
+    const handlePhotoSelected = async (event: ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        // 清空选择，允许重拍或再次选择同一张照片
+        event.target.value = '';
+        if (!file || recognizing || streamingRef.current || photoBusy) return;
+        setError(null);
+        setPhotoBusy(true);
+        try {
+            const jpeg = await prepareAnswerPhoto(file);
+            await sendHandwriting(jpeg, 'photo');
+        } catch {
+            setError(t.tutor.photoFailed);
+        } finally {
+            setPhotoBusy(false);
+        }
+    };
 
     // 打开且还没有对话时，生成 3 个针对本标签的开场问题（同标签缓存，不重复请求）；有预设快捷问题时不再请求
     useEffect(() => {
@@ -1030,10 +1055,11 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
                                     disabled={streaming || transcribing || recorder.starting}
                                     title={t.tutor.holdToTalk}
                                     aria-label={t.tutor.holdToTalk}
-                                    className="h-12 w-12 shrink-0 touch-none select-none rounded-full p-0"
+                                    className="h-12 shrink-0 touch-none select-none rounded-full px-4"
                                     onClick={() => void toggleMic()}
                                 >
-                                    <Mic className="h-6 w-6" />
+                                    <Mic className="mr-1.5 h-5 w-5" />
+                                    {micActive ? t.tutor.listening : t.tutor.voiceAnswer}
                                 </Button>
                             ) : (
                                 <span className="text-xs text-muted-foreground">
@@ -1041,13 +1067,33 @@ export function TutorPanel({ errorItemId, scope = 'question', contextText, quest
                                 </span>
                             )}
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="flex flex-wrap items-center justify-end gap-1">
+                            <input
+                                ref={photoInputRef}
+                                type="file"
+                                accept="image/*"
+                                capture="environment"
+                                className="hidden"
+                                aria-label={t.tutor.photoInput}
+                                onChange={(event) => void handlePhotoSelected(event)}
+                            />
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => photoInputRef.current?.click()}
+                                disabled={streaming || transcribing || recognizing || photoBusy}
+                                title={t.tutor.photoInputHint}
+                            >
+                                {photoBusy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Camera className="mr-1 h-4 w-4" />}
+                                {photoBusy ? t.tutor.photoRecognizing : t.tutor.photoInput}
+                            </Button>
                             <Button
                                 type="button"
                                 size="sm"
                                 variant={boardOpen ? 'default' : 'outline'}
                                 onClick={() => setBoardOpen((value) => !value)}
-                                disabled={streaming || transcribing}
+                                disabled={streaming || transcribing || photoBusy}
                             >
                                 <PenLine className="mr-1 h-4 w-4" />
                                 手写

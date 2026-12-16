@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
     toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
 }));
 
-vi.mock("@/lib/practice/photo-answer", () => ({ prepareAnswerPhoto: mocks.prepare }));
+vi.mock("@/lib/photo-input", () => ({ prepareAnswerPhoto: mocks.prepare }));
 vi.mock("@/lib/feedback", () => ({ toast: mocks.toast }));
 
 import { LanguageProvider } from "@/contexts/LanguageContext";

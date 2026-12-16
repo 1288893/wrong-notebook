@@ -19,7 +19,8 @@ describe('PWA', () => {
         expect(icons.map((icon) => icon.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));
         expect(icons.some((icon) => icon.purpose === 'maskable')).toBe(true);
         for (const icon of icons) {
-            expect(fs.existsSync(path.join(publicDir, icon.src))).toBe(true);
+            // 图标地址带版本查询串用于刷新 Chrome 已安装应用的图标缓存，校验文件时去掉查询串
+            expect(fs.existsSync(path.join(publicDir, icon.src.split('?')[0]))).toBe(true);
         }
     });
 

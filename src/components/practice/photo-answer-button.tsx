@@ -6,7 +6,7 @@ import { Camera, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "@/lib/feedback";
-import { prepareAnswerPhoto } from "@/lib/practice/photo-answer";
+import { prepareAnswerPhoto } from "@/lib/photo-input";
 
 interface PhotoAnswerButtonProps {
     /** 照片压缩完成后回调（与白板提交同一路径：/api/practice/grade-drawing） */

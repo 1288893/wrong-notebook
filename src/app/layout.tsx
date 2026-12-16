@@ -43,7 +43,11 @@ export const metadata: Metadata = {
     telephone: false,
   },
   icons: {
-    icon: '/icons/icon.png',
+    icon: [
+      { url: '/icons/icon-192.png?v=2', type: 'image/png', sizes: '192x192' },
+      { url: '/icons/icon.png?v=2', type: 'image/png', sizes: '512x512' },
+    ],
+    shortcut: '/icons/icon-192.png?v=2',
     apple: '/icons/apple-touch-icon.png',
   },
 };
