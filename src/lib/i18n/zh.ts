@@ -19,7 +19,7 @@ export const zh = {
             names: ["一年级", "二年级", "三年级", "四年级", "五年级", "六年级", "初一", "初二", "初三", "高一", "高二", "高三", "大一", "大二", "大三", "大四"],
         },
         pageTitle: {
-            base: "小马错题本",
+            base: "AI错题本",
             home: "录入错题",
             addError: "录入错题",
             examPrint: "打印",
@@ -321,7 +321,7 @@ export const zh = {
             outdatedBrowser: "浏览器内核版本过旧（{version}），部分界面可能错位或显示异常。请升级浏览器后重新打开。",
         },
         app: {
-            title: "小马错题本",
+            title: "AI错题本",
             subtitle: "AI 驱动的题目分析与智能复习",
             dragDrop: "拖拽图片到此处，或点击浏览",
             analyzing: "AI 正在分析...",
@@ -1046,6 +1046,10 @@ export const zh = {
             voiceAnswer: "语音作答",
             voiceRecorded: "已录制语音，提交即判题",
             voiceClear: "取消语音",
+            photoAnswer: "拍照作答",
+            photoAnswerHint: "拍下作答过程，自动识别手写步骤并按评分点判分",
+            photoAnswerPreview: "已选作答照片",
+            photoAnswerFailed: "照片读取失败，请重拍或改用白板手写",
             handwriting: "手写作答",
             handwritingPen: "笔",
             handwritingEraser: "橡皮",

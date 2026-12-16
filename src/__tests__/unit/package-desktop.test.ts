@@ -190,8 +190,8 @@ describe('desktop locale text', () => {
 
     it('zh-CN 使用中文文案，覆盖标题、加载页、弹窗与按钮', () => {
         const zh = localeText.desktopText('zh-CN');
-        expect(zh.windowTitle).toBe('小马错题本');
-        expect(zh.loadingTitle).toBe('小马错题本');
+        expect(zh.windowTitle).toBe('AI错题本');
+        expect(zh.loadingTitle).toBe('AI错题本');
         expect(zh.loadingHint).toContain('正在启动');
         expect(zh.serviceStoppedTitle).toContain('服务已停止');
         expect(zh.startupFailedTitle).toContain('启动失败');
@@ -208,7 +208,7 @@ describe('desktop locale text', () => {
 
     it('en-US 全部文案为英文，不混入中文', () => {
         const en = localeText.desktopText('en-US');
-        expect(en.windowTitle).toBe('Wrong Notebook');
+        expect(en.windowTitle).toBe('AI Error Notebook');
         expect(en.reloadButton).toBe('Reload');
         expect(en.quitButton).toBe('Quit');
         for (const text of collectTexts(en)) {

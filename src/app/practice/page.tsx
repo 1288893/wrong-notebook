@@ -24,6 +24,7 @@ import { Explainable } from "@/components/explain/explainable";
 import { RatingBadge } from "@/components/rating-badge";
 import { VoiceInputButton } from "@/components/voice-input-button";
 import { VoiceAnswerRecorder } from "@/components/voice-answer-recorder";
+import { PhotoAnswerButton } from "@/components/practice/photo-answer-button";
 import { Whiteboard } from "@/components/whiteboard/whiteboard";
 import { HandwritingCard } from "@/components/practice/handwriting-card";
 import { TutorPanel } from "@/components/tutor/tutor-panel";
@@ -156,7 +157,7 @@ function PracticeContent() {
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                                 <Input
                                     placeholder={t.app.answerPlaceholder || "Enter your answer..."}
                                     value={session.userAnswer}
@@ -168,7 +169,7 @@ function PracticeContent() {
                                         void session.submitAnswer();
                                     }}
                                     disabled={session.isSubmitted}
-                                    className="flex-1 text-lg"
+                                    className="min-w-[140px] flex-1 text-lg"
                                 />
                                 <VoiceInputButton
                                     onText={(text) => session.setUserAnswer(session.userAnswer ? `${session.userAnswer} ${text}` : text)}
@@ -179,6 +180,12 @@ function PracticeContent() {
                                     onRecorded={session.setVoiceBlob}
                                     onClear={() => session.setVoiceBlob(null)}
                                     disabled={session.isSubmitted}
+                                />
+                                <PhotoAnswerButton
+                                    key={session.generatedAt ?? session.questionVersion}
+                                    onSubmit={(image) => void session.gradeHandwriting(image)}
+                                    disabled={session.isSubmitted}
+                                    busy={session.grading}
                                 />
                             </div>
                             <Whiteboard

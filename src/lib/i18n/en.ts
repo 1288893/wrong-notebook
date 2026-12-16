@@ -19,7 +19,7 @@ export const en = {
             names: ["Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6", "Junior High Grade 1", "Junior High Grade 2", "Junior High Grade 3", "Senior High Grade 1", "Senior High Grade 2", "Senior High Grade 3", "Freshman", "Sophomore", "Junior", "Senior"],
         },
         pageTitle: {
-            base: "PonyNote",
+            base: "AI Error Notebook",
             home: "Add Mistakes",
             addError: "Add Mistakes",
             examPrint: "Print",
@@ -317,11 +317,11 @@ export const en = {
             dark: "Dark",
         },
         browserSupport: {
-            outdatedWebView: "The Android System WebView on this phone is outdated ({version}), so some screens may be misplaced or display incorrectly. Update \"Android System WebView\" in your app store, then reopen PonyNote.",
+            outdatedWebView: "The Android System WebView on this phone is outdated ({version}), so some screens may be misplaced or display incorrectly. Update \"Android System WebView\" in your app store, then reopen AI Error Notebook.",
             outdatedBrowser: "Your browser engine is outdated ({version}), so some screens may be misplaced or display incorrectly. Update your browser, then reopen this page.",
         },
         app: {
-            title: "PonyNote",
+            title: "AI Error Notebook",
             subtitle: "AI-powered analysis and intelligent review",
             dragDrop: "Drag and drop an image here, or click to browse",
             analyzing: "AI is analyzing...",
@@ -1046,6 +1046,10 @@ export const en = {
             voiceAnswer: "Voice answer",
             voiceRecorded: "Voice recorded — submit to grade",
             voiceClear: "Remove voice",
+            photoAnswer: "Photo answer",
+            photoAnswerHint: "Photograph your work; handwriting is recognized and graded step by step",
+            photoAnswerPreview: "Selected answer photo",
+            photoAnswerFailed: "Could not read the photo. Retake it or use the whiteboard instead.",
             handwriting: "Handwriting",
             handwritingPen: "Pen",
             handwritingEraser: "Eraser",
@@ -1971,7 +1975,7 @@ export const en = {
             seniorHigh: "Senior High",
             university: "University",
             login: {
-                title: "Login to PonyNote",
+                title: "Login to AI Error Notebook",
                 failed: "Login failed, please check your credentials",
                 tooManyAttempts: "Too many failed attempts. Please try again in 15 minutes.",
                 error: "An error occurred, please try again",

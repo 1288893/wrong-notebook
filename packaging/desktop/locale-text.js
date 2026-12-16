@@ -12,13 +12,13 @@ function resolveLocale(appLocale) {
 function desktopText(locale) {
     if (resolveLocale(locale) === 'en') {
         return {
-            windowTitle: 'Wrong Notebook',
-            loadingTitle: 'Wrong Notebook',
-            loadingHint: 'Wrong Notebook is starting. The first launch initializes the database, please wait…',
-            serviceStoppedTitle: 'Wrong Notebook service stopped',
+            windowTitle: 'AI Error Notebook',
+            loadingTitle: 'AI Error Notebook',
+            loadingHint: 'AI Error Notebook is starting. The first launch initializes the database, please wait…',
+            serviceStoppedTitle: 'AI Error Notebook service stopped',
             serviceStoppedDetail: (exitCode, logFile) =>
                 `The service process exited unexpectedly (exit code ${exitCode}).\nLog: ${logFile}`,
-            startupFailedTitle: 'Wrong Notebook failed to start',
+            startupFailedTitle: 'AI Error Notebook failed to start',
             crashTitle: 'Page process exited abnormally',
             crashDetail: (reason) => `The renderer process exited (${reason}). You can reload the page.`,
             loadFailedTitle: 'Page failed to load',
@@ -57,13 +57,13 @@ function desktopText(locale) {
         };
     }
     return {
-        windowTitle: '小马错题本',
-        loadingTitle: '小马错题本',
-        loadingHint: '小马错题本正在启动，首次运行需要初始化数据库，请稍候…',
-        serviceStoppedTitle: '小马错题本服务已停止',
+        windowTitle: 'AI错题本',
+        loadingTitle: 'AI错题本',
+        loadingHint: 'AI错题本正在启动，首次运行需要初始化数据库，请稍候…',
+        serviceStoppedTitle: 'AI错题本服务已停止',
         serviceStoppedDetail: (exitCode, logFile) =>
             `服务进程意外退出（退出码 ${exitCode}）。\n日志：${logFile}`,
-        startupFailedTitle: '小马错题本启动失败',
+        startupFailedTitle: 'AI错题本启动失败',
         crashTitle: '页面进程异常退出',
         crashDetail: (reason) => `渲染进程已退出（${reason}），可重新加载页面。`,
         loadFailedTitle: '页面加载失败',
