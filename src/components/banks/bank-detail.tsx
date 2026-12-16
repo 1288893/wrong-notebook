@@ -9,7 +9,7 @@ import { apiClient } from "@/lib/api-client";
 import { confirmDialog, toast } from "@/lib/feedback";
 import { getApiErrorMessage } from "@/lib/error-message";
 import { frontendLogger } from "@/lib/frontend-logger";
-import { GRADE_NAMES } from "@/lib/grade-options";
+import { BankBatchEditDialog } from "@/components/banks/bank-batch-edit-dialog";
 import { BankQuestionCard } from "@/components/banks/bank-question-card";
 import type { QuestionBankDetail } from "@/lib/question-bank/types";
 import type { Notebook } from "@/types/api";
@@ -23,66 +23,57 @@ interface BankDetailProps {
     canManage: boolean;
 }
 
-/** 每页题目数 */
-const PAGE_SIZE = 10;
-/** 页码区最多显示多少个具体页码 */
-const MAX_PAGE_BUTTONS = 10;
-
-interface AppliedFilters {
-    q: string;
-    tag: string;
-    grade: string;
-}
-
-const EMPTY_FILTERS: AppliedFilters = { q: "", tag: "", grade: "" };
+const PAGE_SIZE = 20;
 
 /** 真题库详情：重命名、删除、按年级/知识点检索题目，单题加入错题或删除 */
 export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage }: BankDetailProps) {
     const { t } = useLanguage();
     const [detail, setDetail] = useState<QuestionBankDetail | null>(null);
     const [loading, setLoading] = useState(true);
-    // 输入框里的值（草稿），只有点搜索或回车才生效
-    const [qDraft, setQDraft] = useState("");
-    const [tagDraft, setTagDraft] = useState("");
-    const [gradeDraft, setGradeDraft] = useState("");
-    // 已生效的筛选条件与页码
-    const [filters, setFilters] = useState<AppliedFilters>(EMPTY_FILTERS);
-    const [page, setPage] = useState(1);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [q, setQ] = useState("");
+    const [tag, setTag] = useState("");
+    const [grade, setGrade] = useState("");
     const [renaming, setRenaming] = useState(false);
     const [name, setName] = useState("");
+    const [savingRename, setSavingRename] = useState(false);
+    const [deletingBank, setDeletingBank] = useState(false);
+    /** 管理员多选与批量编辑：选中题目按 id 记录，最多 100 题 */
+    const [selectMode, setSelectMode] = useState(false);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [batchOpen, setBatchOpen] = useState(false);
 
-    const fetchPage = useCallback(async (targetPage: number, applied: AppliedFilters) => {
-        setLoading(true);
+    const fetchPage = useCallback(async (
+        page: number,
+        append = false,
+        filters: { q: string; tag: string; grade: string } = { q, tag, grade },
+    ) => {
+        if (page === 1) setLoading(true);
+        else setLoadingMore(true);
         try {
-            const params = new URLSearchParams({ page: String(targetPage), pageSize: String(PAGE_SIZE) });
-            if (applied.q) params.set("q", applied.q);
-            if (applied.tag) params.set("tag", applied.tag);
-            if (applied.grade) params.set("grade", applied.grade);
+            const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+            if (filters.q.trim()) params.set("q", filters.q.trim());
+            if (filters.tag.trim()) params.set("tag", filters.tag.trim());
+            if (filters.grade) params.set("grade", filters.grade);
             const data = await apiClient.get<QuestionBankDetail>(`/api/question-banks/${bankId}?${params.toString()}`);
-            setDetail(data);
+            setDetail((current) => append && current
+                ? { ...data, questions: [...current.questions, ...data.questions] }
+                : data);
             setName(data.name);
         } catch (err) {
             frontendLogger.error('[Banks]', 'Failed to load bank detail', { error: err });
             toast.error(getApiErrorMessage(err) || t.banks.sharedFailed);
         } finally {
             setLoading(false);
+            setLoadingMore(false);
         }
-    }, [bankId, t.banks.sharedFailed]);
+    }, [bankId, q, tag, grade, t.banks.sharedFailed]);
 
-    // 只在题库、已生效的筛选或页码变化时请求；输入过程不会触发
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- 数据请求：筛选或页码变化时读取对应页
-        void fetchPage(page, filters);
-    }, [fetchPage, page, filters]);
-
-    // 切换题库时重置搜索条件与页码
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- 切换题库后回到第一页与空筛选
-        setFilters(EMPTY_FILTERS);
-        setQDraft("");
-        setTagDraft("");
-        setGradeDraft("");
-        setPage(1);
+        // 仅在切换题库时自动读取第一页；搜索词改为回车/点击触发，避免逐字发请求
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- 数据请求：切换题库后更新加载状态并读取第一页
+        void fetchPage(1, false, { q: "", tag: "", grade: "" });
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 不依赖 fetchPage：输入变化不再触发自动请求
     }, [bankId]);
 
     const grades = (() => {
@@ -95,31 +86,44 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
     })();
 
     const handleSearch = () => {
-        setFilters({ q: qDraft.trim(), tag: tagDraft.trim(), grade: gradeDraft });
-        setPage(1);
+        setSelectedIds([]);
+        void fetchPage(1, false, { q, tag, grade });
+    };
+
+    const toggleSelect = (id: string) => {
+        setSelectedIds((current) => current.includes(id)
+            ? current.filter((selected) => selected !== id)
+            : current.length >= 100 ? current : [...current, id]);
     };
 
     const handleRename = async () => {
-        if (!name.trim()) return;
+        if (!name.trim() || savingRename) return;
+        setSavingRename(true);
         try {
             await apiClient.patch(`/api/question-banks/${bankId}`, { name: name.trim() });
             setRenaming(false);
             toast.success(t.banks.renameDialog.rename);
-            await fetchPage(page, filters);
+            await fetchPage(1, false, { q, tag, grade });
             onChanged();
         } catch (err) {
             toast.error(getApiErrorMessage(err) || t.banks.renameDialog.renaming);
+        } finally {
+            setSavingRename(false);
         }
     };
 
     const handleDeleteBank = async () => {
-        if (!await confirmDialog(t.banks.deleteBankConfirm)) return;
+        if (deletingBank) return;
+        if (!await confirmDialog(t.banks.deleteBankConfirm, { destructive: true })) return;
+        setDeletingBank(true);
         try {
             await apiClient.delete(`/api/question-banks/${bankId}`);
             onDeleted();
             onChanged();
         } catch (err) {
             toast.error(getApiErrorMessage(err) || t.banks.deleteBank);
+        } finally {
+            setDeletingBank(false);
         }
     };
 
@@ -131,10 +135,6 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
         );
     }
     if (!detail) return null;
-
-    const totalPages = Math.max(1, Math.ceil(detail.total / PAGE_SIZE));
-    const currentPage = Math.min(page, totalPages);
-    const pageNumbers = Array.from({ length: Math.min(MAX_PAGE_BUTTONS, totalPages) }, (_, index) => index + 1);
 
     return (
         <Card>
@@ -152,7 +152,7 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
                             <Pencil className="mr-1 h-4 w-4" />
                             {t.banks.renameBank}
                         </Button>
-                        <Button type="button" size="sm" variant="ghost" onClick={handleDeleteBank}>
+                        <Button type="button" size="sm" variant="ghost" onClick={handleDeleteBank} disabled={deletingBank}>
                             <Trash2 className="mr-1 h-4 w-4" />
                             {t.banks.deleteBank}
                         </Button>
@@ -161,7 +161,13 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
             </CardHeader>
             <CardContent className="space-y-4">
                 {renaming && (
-                    <div className="flex flex-wrap items-end gap-2">
+                    <form
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            void handleRename();
+                        }}
+                        className="flex flex-wrap items-end gap-2"
+                    >
                         <label className="min-w-0 flex-1 space-y-1 text-sm">
                             <span className="font-medium">{t.banks.renameDialog.nameLabel}</span>
                             <input
@@ -169,19 +175,23 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
                                 onChange={(event) => setName(event.target.value)}
                                 placeholder={t.banks.renameDialog.placeholder}
                                 maxLength={200}
+                                disabled={savingRename}
                                 className="w-full rounded-md border border-border bg-background px-3 py-2"
                             />
                         </label>
-                        <Button type="button" size="sm" onClick={handleRename}>{t.banks.renameDialog.rename}</Button>
-                    </div>
+                        <Button type="submit" size="sm" disabled={savingRename || !name.trim()}>
+                            {savingRename ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
+                            {t.banks.renameDialog.rename}
+                        </Button>
+                    </form>
                 )}
 
                 <div className="flex flex-wrap items-end gap-2">
                     <label className="min-w-0 flex-1 space-y-1 text-sm">
                         <span className="font-medium">{t.banks.searchPlaceholder}</span>
                         <input
-                            value={qDraft}
-                            onChange={(event) => setQDraft(event.target.value)}
+                            value={q}
+                            onChange={(event) => setQ(event.target.value)}
                             onKeyDown={(event) => { if (event.key === "Enter") handleSearch(); }}
                             placeholder={t.banks.searchPlaceholder}
                             className="w-full rounded-md border border-border bg-background px-3 py-2"
@@ -190,8 +200,8 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
                     <label className="space-y-1 text-sm">
                         <span className="font-medium">{t.banks.tagPlaceholder}</span>
                         <input
-                            value={tagDraft}
-                            onChange={(event) => setTagDraft(event.target.value)}
+                            value={tag}
+                            onChange={(event) => setTag(event.target.value)}
                             onKeyDown={(event) => { if (event.key === "Enter") handleSearch(); }}
                             placeholder={t.banks.tagPlaceholder}
                             className="rounded-md border border-border bg-background px-3 py-2"
@@ -200,21 +210,49 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
                     <label className="space-y-1 text-sm">
                         <span className="font-medium">{t.banks.gradeLabel}</span>
                         <select
-                            value={gradeDraft}
-                            onChange={(event) => setGradeDraft(event.target.value)}
-                            className="rounded-md border border-border bg-background px-3 py-2"
+                            value={grade}
+                            onChange={(event) => setGrade(event.target.value)}
+                            className="rounded-md border border-border bg-background px-3 py-2 text-base md:text-sm"
                         >
                             <option value="">{t.banks.allGrades}</option>
                             {grades.map((value) => (
-                                <option key={value} value={value}>{GRADE_NAMES[value - 1]}</option>
+                                <option key={value} value={value}>{t.gradeSelection.names[value - 1]}</option>
                             ))}
                         </select>
                     </label>
                     <Button type="button" size="sm" onClick={handleSearch} disabled={loading}>
                         <Search className="mr-1 h-4 w-4" />
-                        {t.banks.searchButton || "搜索"}
+                        {t.banks.searchPlaceholder}
                     </Button>
                 </div>
+
+                {canManage && detail.questions.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/20 p-2">
+                        {!selectMode ? (
+                            <Button type="button" size="sm" variant="outline" onClick={() => setSelectMode(true)}>
+                                {t.banks.multiSelect}
+                            </Button>
+                        ) : (
+                            <>
+                                <span className="text-sm">
+                                    {t.banks.selectedCount.replace("{count}", String(selectedIds.length))}
+                                </span>
+                                <Button type="button" size="sm" variant="outline" onClick={() => setSelectedIds(detail.questions.map((question) => question.id))}>
+                                    {t.banks.selectAllPage}
+                                </Button>
+                                <Button type="button" size="sm" variant="outline" onClick={() => setSelectedIds([])} disabled={selectedIds.length === 0}>
+                                    {t.banks.clearSelection}
+                                </Button>
+                                <Button type="button" size="sm" onClick={() => setBatchOpen(true)} disabled={selectedIds.length === 0}>
+                                    {t.banks.batchEdit}
+                                </Button>
+                                <Button type="button" size="sm" variant="ghost" onClick={() => { setSelectMode(false); setSelectedIds([]); }}>
+                                    {t.banks.exitMultiSelect}
+                                </Button>
+                            </>
+                        )}
+                    </div>
+                )}
 
                 {detail.questions.length === 0 ? (
                     <p className="text-sm text-muted-foreground">{t.banks.noQuestions}</p>
@@ -227,48 +265,36 @@ export function BankDetail({ bankId, notebooks, onChanged, onDeleted, canManage 
                                 question={question}
                                 canManage={canManage}
                                 notebooks={notebooks}
-                                onChanged={() => { void fetchPage(currentPage, filters); onChanged(); }}
+                                selectMode={selectMode}
+                                selected={selectedIds.includes(question.id)}
+                                onToggleSelect={() => toggleSelect(question.id)}
+                                onChanged={() => { void fetchPage(1); onChanged(); }}
                             />
                         ))}
                     </div>
                 )}
 
-                {totalPages > 1 && (
-                    <div className="flex flex-wrap items-center justify-center gap-1 pt-2">
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setPage(Math.max(1, currentPage - 1))}
-                            disabled={loading || currentPage <= 1}
-                        >
-                            {t.banks.prevPage || "上一页"}
-                        </Button>
-                        {pageNumbers.map((pageNumber) => (
-                            <Button
-                                key={pageNumber}
-                                type="button"
-                                size="sm"
-                                variant={pageNumber === currentPage ? "default" : "outline"}
-                                onClick={() => setPage(pageNumber)}
-                                disabled={loading}
-                            >
-                                {pageNumber}
-                            </Button>
-                        ))}
-                        {totalPages > MAX_PAGE_BUTTONS && (
-                            <span className="px-1 text-sm text-muted-foreground">… {totalPages}</span>
-                        )}
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
-                            disabled={loading || currentPage >= totalPages}
-                        >
-                            {t.banks.nextPage || "下一页"}
-                        </Button>
-                    </div>
+                {batchOpen && (
+                    <BankBatchEditDialog
+                        bankId={detail.id}
+                        stage={detail.stage}
+                        ids={selectedIds}
+                        onClose={() => setBatchOpen(false)}
+                        onSaved={() => {
+                            setBatchOpen(false);
+                            setSelectMode(false);
+                            setSelectedIds([]);
+                            void fetchPage(1);
+                            onChanged();
+                        }}
+                    />
+                )}
+
+                {detail.questions.length < detail.total && (
+                    <Button type="button" variant="outline" onClick={() => { void fetchPage(detail.page + 1, true); }} disabled={loadingMore}>
+                        {loadingMore ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
+                        {t.banks.loadMore}
+                    </Button>
                 )}
             </CardContent>
         </Card>

@@ -106,13 +106,14 @@
           },
           "figureImage": {
             "type": "string",
+            "pattern": "^data:image/(png|jpeg|webp);base64,",
             "maxLength": 5242880,
-            "description": "Cropped question figure as an image data URL, excluding the whole-question photo"
+            "description": "Cropped or uploaded figure data URL, only PNG/JPEG/WebP, max ~5MB characters"
           },
           "figureSource": {
             "type": "string",
             "enum": ["svg", "image"],
-            "description": "Which figure to render: the AI-drawn SVG or the cropped original image"
+            "description": "Source of the exported visible figure"
           },
           "images": {
             "type": "array",
